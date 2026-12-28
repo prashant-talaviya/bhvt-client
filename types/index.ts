@@ -1,0 +1,112 @@
+export type User = {
+  _id: string;
+  email: string;
+  fullName: string;
+  role: string;
+  mobile: string;
+  defaultAddress?: string;
+  active: boolean;
+  marketing: boolean;
+};
+export type Category = {
+  _id: string;
+  name: string;
+  slug: string;
+  parent?: string;
+  image?: string;
+};
+export type Product = {
+  _id: string;
+  name: string;
+  slug: string;
+  sku: string;
+  topTag?: string;
+  featured?: boolean;
+  bestSeller?: boolean;
+  dealOfTheDay?: boolean;
+  exclusiveOffer?: boolean;
+  images: string[];
+  regularPrice: number;
+  price: number;
+  rating: number;
+  reviewCount: number;
+  discount: number;
+  available: number;
+  variants: { name: string; extra: number }[];
+  description?: string;
+  shortDescription?: string;
+  specifications: { key: string; value: string }[];
+  brand?: string;
+  seoTitle?: string;
+  seoDescription?: string;
+};
+export type Banner = {
+  title: string;
+  subtitle?: string;
+  image: string;
+  mobileImage?: string;
+  cta?: string;
+  url: string;
+};
+export type Deal = {
+  _id: string;
+  title: string;
+  products: string[];
+  kind: string;
+  type: string;
+  value: number;
+  end: string;
+};
+export type Review = {
+  displayName?: string;
+  city?: string;
+  productName?: string;
+  source?: "ADMIN" | "CUSTOMER" | "SAMPLE";
+  _id: string;
+  rating: number;
+  feedback: string;
+  product: string;
+};
+export type Address = {
+  _id: string;
+  house: string;
+  address: string;
+  landmark?: string;
+  city: string;
+  state: string;
+  pincode: string;
+};
+export type Line = {
+  sku?: string;
+  deal?: number;
+  name: string;
+  product: string;
+  image?: string;
+  variant?: string;
+  quantity: number;
+  price: number;
+  total: number;
+};
+export type Cart = {
+  items: Line[];
+  subtotal: number;
+  discount: number;
+  saving: number;
+  offers: number;
+  coupon?: string;
+  tax: number;
+  delivery: number;
+  total: number;
+};
+export type Order = Cart & {
+  _id: string;
+  number: string;
+  address: Address & { fullName: string; mobile: string };
+  status: string;
+  payment: string;
+  method: string;
+  tracking?: string;
+  trackingUrl?: string;
+  history: { status: string; at: string }[];
+  createdAt: string;
+};
