@@ -34,6 +34,15 @@ export const addressFields = [
   "country",
 ] as const;
 type Field = keyof typeof fields;
+const autofill: Partial<Record<Field, string>> = {
+  fullName: "name",
+  mobile: "tel-national",
+  house: "address-line1",
+  address: "address-line2",
+  pincode: "postal-code",
+  city: "address-level2",
+  state: "address-level1",
+};
 const rules: Partial<Record<Field, z.ZodType<string>>> = {
   email: z.email(),
   mobile: z
@@ -49,6 +58,8 @@ const rules: Partial<Record<Field, z.ZodType<string>>> = {
 export function Form({
   names,
   initial = {},
+  disabled = false,
+  compact = false,
   submit,
   label,
 }: {
@@ -56,6 +67,8 @@ export function Form({
   initial?: Partial<Record<Field, string>>;
   submit: (v: Record<string, string>) => Promise<unknown>;
   label: string;
+  disabled?: boolean;
+  compact?: boolean;
 }) {
   const schema = z.object(
     Object.fromEntries(
@@ -142,10 +155,27 @@ export function Form({
         await attempt(() => submit(body));
       })}
     >
-      <div className={names.length >= 5 ? "grid2" : "grid gap-4"}>
+      <div
+        className={
+          compact
+            ? "grid grid-cols-2 items-start gap-3 [&_input]:py-2.5 [&_input]:px-2.5 [&_label]:text-[13px]"
+            : names.length >= 5
+              ? "grid2"
+              : "grid gap-4"
+        }
+      >
         {names.map((n) => (
-          <label key={n} className={n === "message" ? "md:col-span-2" : ""}>
-            {fields[n]}
+          <label
+            key={n}
+            className={
+              compact && ["address", "landmark"].includes(n)
+                ? "col-span-full"
+                : n === "message"
+                  ? "md:col-span-2"
+                  : ""
+            }
+          >
+            {compact && n === "house" ? "House / flat no." : fields[n]}
             {n === "otp" ? (
               <Controller
                 control={control}
@@ -219,10 +249,14 @@ export function Form({
                     ? "current-password"
                     : n === "email"
                       ? "email"
-                      : "off"
+                      : compact
+                        ? autofill[n] || "off"
+                        : "off"
                 }
                 aria-label={n === "pincode" ? fields.pincode : undefined}
-                maxLength={n === "pincode" ? 6 : undefined}
+                maxLength={
+                  n === "pincode" ? 6 : n === "mobile" ? 10 : undefined
+                }
                 {...register(
                   n,
                   n === "pincode"
@@ -242,7 +276,10 @@ export function Form({
           </label>
         ))}
       </div>
-      <Button disabled={isSubmitting}>
+      <Button
+        className={compact ? "sticky bottom-0 z-10 w-full min-h-12" : undefined}
+        disabled={isSubmitting || disabled}
+      >
         {isSubmitting ? "Please wait…" : label}
       </Button>
     </form>

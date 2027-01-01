@@ -18,13 +18,13 @@ export function Loading() {
     <div
       role="status"
       aria-label="Loading"
-      className="animate-pulse rounded-xl my-5 h-40 bg-stone-100"
+      className="loadingSurface rounded-xl my-5 h-40 bg-stone-100"
     />
   );
 }
 export function Empty({ children }: { children: React.ReactNode }) {
   return (
-    <div className="p-8 my-4 text-center text-stone-600 bg-stone-50 rounded-xl">
+    <div className="emptyState p-8 my-4 text-center text-stone-600 bg-stone-50 rounded-xl">
       {children}
     </div>
   );

@@ -18,59 +18,48 @@ export function Hero() {
   const { data, error, mutate } = useData<Banner[]>("banners"),
     [index, set] = useState(0);
   if (error) return <Problem error={error} retry={mutate} />;
-  if (!data) return <Loading />;
+  if (!data)
+    return (
+      <div className="heroSkeleton">
+        <Loading />
+      </div>
+    );
   const slides = data.data.filter((x) => photo(x.image));
   if (!slides.length) return null;
   const n = index % slides.length,
     b = slides[n],
-    src = photo(b.image)!;
+    src = photo(b.image)!,
+    mobile = photo(b.mobileImage || undefined);
   return (
     <section
       aria-label="Store highlights"
-      className={"hero relative overflow-hidden " + (n % 2 === 1 ? "care" : "")}
+      aria-roledescription="carousel"
+      className="hero relative overflow-hidden"
+      data-side={b.desktopPosition || "left"}
+      data-mobile={b.mobilePosition || "bottom"}
+      data-portrait={!!mobile}
     >
-      <Image
-        key={src}
-        src={src}
-        alt=""
-        fill
-        priority
-        sizes="100vw"
-        className={
-          "heroPicture object-cover " +
-          (photo(b.mobileImage) ? "hidden md:block" : "")
-        }
-      />
-      {photo(b.mobileImage) && (
-        <Image
-          src={photo(b.mobileImage)!}
-          alt=""
-          fill
-          sizes="100vw"
-          className="heroPicture md:hidden object-cover"
-        />
-      )}
-      <div className="heroText wrap relative">
-        <div className="heroTag">In the spotlight</div>
+      <picture className="heroArt" key={src + mobile}>
+        {mobile && <source media="(max-width: 767px)" srcSet={mobile} />}
+        <img src={src} alt="" fetchPriority="high" className="heroPicture" />
+      </picture>
+      <div className="heroText relative" aria-live="polite" key={n}>
         <h1>{b.title}</h1>
         {b.subtitle && <p>{b.subtitle}</p>}
-        <Link href={b.url} className="btn mt-6 md:mt-8 !px-8 !min-h-12 !gap-4">
+        <Link href={b.url} className="btn">
           {b.cta || "Explore"}
           <ArrowRight size={18} />
         </Link>
       </div>
       {slides.length > 1 && (
         <>
-          <div className="flex items-center gap-2 absolute bottom-5 left-1/2 -translate-x-1/2">
+          <div className="slideDots">
             {slides.map((_, i) => (
               <button
                 key={i}
                 aria-label={"Slide " + (i + 1)}
                 onClick={() => set(i)}
-                className={
-                  "h-2 rounded-full " +
-                  (i === n ? "w-6 bg-white" : "w-2 bg-black/40")
-                }
+                aria-pressed={i === n}
               />
             ))}
           </div>
@@ -98,7 +87,7 @@ export function Categories() {
   const rows = data?.data.filter((x) => !x.parent) || [];
   if (!rows.length) return null;
   return (
-    <section className="wrap pt-7">
+    <section className="categoryShelf wrap pt-7">
       <div className="flex justify-between items-center mb-6">
         <h2>
           Shop by <strong className="accentTitle">Category</strong>

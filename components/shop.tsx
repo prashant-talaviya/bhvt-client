@@ -1,4 +1,5 @@
 "use client";
+import { SlidersHorizontal, X } from "lucide-react";
 import { useState } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useData, Empty, Loading, Problem, Pager } from "./common";
@@ -47,7 +48,7 @@ export function Shop() {
   }
   const val = (name: string) => params.get(name) || "";
   return (
-    <div className="wrap section space-y-8">
+    <div className="catalog wrap section space-y-8">
       <h1>
         {best ? "Best Sellers" : offerTitle || "Shop"}{" "}
         {val("q") && "· " + val("q")}
@@ -56,8 +57,9 @@ export function Shop() {
         <div className="row">
           {["best-sellers", "popular", "featured"].map((m) => (
             <button
-              className="action capitalize"
-              key={m}
+              aria-pressed={(mode || "best-sellers") === m}
+              className="modeLink capitalize"
+              key={m.replaceAll("-", " ")}
               onClick={() => update({ mode: m, sort: "" })}
             >
               {m}
@@ -65,26 +67,31 @@ export function Shop() {
           ))}
         </div>
       )}
-      <div className="grid lg:grid-cols-[225px_1fr] gap-9">
+      <div className="grid lg:grid-cols-[260px_minmax(0,1fr)] gap-5 lg:gap-9">
         <Button
           className="lg:hidden"
           variant="outline"
+          aria-expanded={show}
+          aria-controls="filters"
           onClick={() => toggle(!show)}
         >
+          <SlidersHorizontal size={17} />
           {show ? "Hide filters" : "Show filters"}
         </Button>
         <form
+          id="filters"
           key={params.toString()}
           className={"space-y-3 lg:block " + (show ? "" : "hidden")}
           onSubmit={(e) => {
             e.preventDefault();
             toggle(false);
-            update(
-              Object.fromEntries(new FormData(e.currentTarget)) as Record<
+            update({
+              available: "",
+              ...(Object.fromEntries(new FormData(e.currentTarget)) as Record<
                 string,
                 string
-              >,
-            );
+              >),
+            });
           }}
         >
           <div className="row justify-between">
@@ -181,7 +188,10 @@ export function Shop() {
         </form>
         <div>
           <div className="flex justify-between items-center mb-5">
-            <span>{data?.meta?.total ?? "—"} products</span>
+            <span>
+              {data?.meta?.total ?? "—"}{" "}
+              {data?.meta?.total === 1 ? "product" : "products"}
+            </span>
             <select
               aria-label="Sort products"
               className="max-w-48"
@@ -200,6 +210,53 @@ export function Shop() {
                 </option>
               ))}
             </select>
+          </div>
+          <div className="filterTags">
+            {[
+              "q",
+              "category",
+              "subcategory",
+              "brand",
+              "min",
+              "max",
+              "rating",
+              "discount",
+              "available",
+            ]
+              .filter((k) => val(k))
+              .map((k) => {
+                const value = val(k);
+                const label =
+                  k === "available"
+                    ? "In stock"
+                    : k.includes("category")
+                      ? categories?.data.find((c) => c._id === value)?.name || k
+                      : k === "q" || k === "brand"
+                        ? value
+                        : k === "rating"
+                          ? value + " stars and up"
+                          : k === "discount"
+                            ? value + "% off and up"
+                            : (k === "min" ? "From " : "Up to ") +
+                              "Rs. " +
+                              value;
+                return (
+                  <button
+                    key={k}
+                    aria-label={"Remove " + label}
+                    onClick={() =>
+                      update(
+                        k === "category"
+                          ? { category: "", subcategory: "" }
+                          : { [k]: "" },
+                      )
+                    }
+                  >
+                    {label}
+                    <X size={14} />
+                  </button>
+                );
+              })}
           </div>
           {error ? (
             <Problem error={error} retry={mutate} />

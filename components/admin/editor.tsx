@@ -1,4 +1,5 @@
 "use client";
+import { DescriptionEditor } from "./description-editor";
 import { useState } from "react";
 import { toast } from "sonner";
 import { write, message } from "@/services/api";
@@ -9,7 +10,8 @@ import { useData } from "../common";
 import { Button } from "../ui/button";
 import type { Category, Product } from "@/types";
 import { Media, savedImages, sendImage, type Upload } from "./media";
-import { Pairs, Selection } from "./attributes";
+import { Specifications, Selection } from "./attributes";
+import { VariantFields, type VariantDraft, variantValues } from "./variants";
 export type Row = Record<string, unknown> & { _id?: string; active?: boolean };
 type Group = [string, string];
 const catalog: Group[] = [
@@ -21,7 +23,7 @@ const groups: Record<string, Group[]> = {
   products: [
     [
       "Product information",
-      "name sku brand slug topTag category subcategory shortDescription description",
+      "name sku brand slug topTag bottomTag category subcategory shortDescription description",
     ],
     ["Pricing & inventory", "regularPrice price stock"],
     ["Options & specifications", "variants specifications"],
@@ -29,7 +31,11 @@ const groups: Record<string, Group[]> = {
     ["Discovery", "tags seoTitle seoDescription"],
   ],
   categories: [catalog[0], ["Organisation", "parent priority"], catalog[1]],
-  banners: [["Banner content", "title subtitle cta url priority"], schedule],
+  banners: [
+    ["Banner content", "title subtitle cta url priority"],
+    ["Text placement", "desktopPosition mobilePosition"],
+    schedule,
+  ],
   deals: [
     ["Offer details", "title kind type value priority"],
     ["Included products", "products"],
@@ -43,18 +49,28 @@ const groups: Record<string, Group[]> = {
   ],
   settings: [
     ["Shipping & tax", "delivery freeAbove taxBps"],
+    [
+      "Checkout offers",
+      "codMinimum rewardMinimum rewardPercent onlinePercent suggestionCount",
+    ],
     ["Inventory alerts", "lowStock"],
     ["Courier tracking", "courierTrackingUrl"],
+    [
+      "Ekart shipments",
+      "ekartSeller ekartAddress ekartGst ekartPickup ekartCategory ekartWeight ekartLength ekartWidth ekartHeight",
+    ],
   ],
 };
-const numeric = "stock priority weight limit perCustomer lowStock taxBps".split(
-  " ",
-);
-const currency = "regularPrice price minimum maximum delivery freeAbove".split(
-  " ",
-);
+const numeric =
+  "rewardPercent onlinePercent suggestionCount ekartWeight ekartLength ekartWidth ekartHeight stock priority weight limit perCustomer lowStock taxBps".split(
+    " ",
+  );
+const currency =
+  "codMinimum rewardMinimum regularPrice price minimum maximum delivery freeAbove".split(
+    " ",
+  );
 const optional =
-  "description parent priority topTag brand subcategory shortDescription seoTitle seoDescription subtitle cta tags weight maximum minimum courierTrackingUrl".split(
+  "description parent priority topTag bottomTag brand subcategory shortDescription seoTitle seoDescription subtitle cta tags weight maximum minimum courierTrackingUrl".split(
     " ",
   );
 const labels: Record<string, string> = {
@@ -62,13 +78,31 @@ const labels: Record<string, string> = {
   price: "price",
   sku: "sku",
   topTag: "Top tag",
+  bottomTag: "Bottom tag (yellow strip)",
   shortDescription: "Short description",
   seoTitle: "Search title",
   seoDescription: "Search description",
   url: "Destination URL",
   cta: "Button label",
+  desktopPosition: "Desktop text",
+  mobilePosition: "Mobile text",
   priority: "Display priority",
   cod: "Cash on delivery",
+  codMinimum: "Minimum for cash on delivery",
+  rewardMinimum: "Spend goal",
+  rewardPercent: "Spend goal discount (%)",
+  onlinePercent: "Online payment discount (%)",
+  suggestionCount: "Quick add suggestions (0–6)",
+  ekartAuto: "Automatically forward new orders to Ekart",
+  ekartSeller: "Seller name",
+  ekartAddress: "Seller billing address",
+  ekartGst: "Seller GSTIN",
+  ekartPickup: "Ekart pickup alias",
+  ekartCategory: "Category of goods",
+  ekartWeight: "Default weight per item (g)",
+  ekartLength: "Default length (cm)",
+  ekartWidth: "Default width (cm)",
+  ekartHeight: "Default height per item (cm)",
   bestSeller: "Best seller",
   dealOfTheDay: "Deals of the Day",
   exclusiveOffer: "Exclusive Offers",
@@ -83,7 +117,7 @@ const labels: Record<string, string> = {
   courierTrackingUrl: "Courier tracking URL template",
   kind: "Campaign",
   type: "Discount type",
-  weight: "Weight",
+  weight: "Weight (g)",
   value: "Discount",
 };
 const mediaFields: Record<string, string[]> = {
@@ -115,8 +149,46 @@ export function Editor({
     banner = section === "banners";
   const kind = product ? "product" : banner ? "banner" : "category";
   const images = mediaFields[section] || [];
+  const [variants, setVariants] = useState<VariantDraft[]>(() =>
+    ((row.variants as Product["variants"]) || []).map((v, i) => ({
+      id: "variant-" + i,
+      name: v.name,
+      price: v.price ? String(v.price / 100) : "",
+      regularPrice: v.regularPrice ? String(v.regularPrice / 100) : "",
+      extra: v.extra || 0,
+    })),
+  );
+  const [defaultId, chooseDefault] = useState(
+    () => variants.find((v) => v.name === row.defaultVariant)?.id,
+  );
+  const preferred = variants.find((v) => v.id === defaultId) ?? variants[0];
+  function addVariants(names: string[]) {
+    if (!names.length || variants.length + names.length > 50) {
+      toast.error("Choose between 1 and 50 variants.");
+      return false;
+    }
+    const additions = names.map((name, index) => ({
+      id: "variant-" + Date.now() + "-" + index,
+      name,
+      price: "",
+      regularPrice: "",
+      extra: 0,
+    }));
+    setVariants([...variants, ...additions]);
+    update((prev) => ({
+      ...prev,
+      ...Object.fromEntries(additions.map((v) => [v.id, []])),
+    }));
+    return true;
+  }
   const [assets, update] = useState<Record<string, Upload[]>>(() =>
-    Object.fromEntries(images.map((n) => [n, savedImages(row[n])])),
+    Object.fromEntries([
+      ...images.map((n) => [n, savedImages(row[n])]),
+      ...variants.map((v, i) => [
+        v.id,
+        savedImages((row.variants as Product["variants"])[i].images),
+      ]),
+    ]),
   );
   const [saving, set] = useState(""),
     [error, fail] = useState(""),
@@ -128,6 +200,10 @@ export function Editor({
   const [draft, preview] = useState<Row>(row);
   const [regular, mrp] = useState(Number(row.regularPrice || 0) / 100),
     [selling, price] = useState(Number(row.price || 0) / 100);
+  const previewCover =
+    (preferred && assets[preferred.id][0]?.src) ??
+    assets.images?.[0]?.src ??
+    variants.map((v) => assets[v.id][0]?.src).find(Boolean);
   const cats = useData<Category[]>(
     ["categories", "coupons", "products"].includes(section)
       ? "admin/categories?limit=100"
@@ -137,7 +213,7 @@ export function Editor({
     ["deals", "coupons"].includes(section) ? "admin/products?limit=100" : null,
   );
   const switches = settings
-    ? ["cod"]
+    ? ["cod", "ekartAuto"]
     : product
       ? ["active", "featured", "bestSeller", "dealOfTheDay", "exclusiveOffer"]
       : section === "categories"
@@ -151,13 +227,33 @@ export function Editor({
   };
   function initial(n: string) {
     const v = row[n];
-    if (v == null) return "";
+    if (
+      v == null &&
+      settings &&
+      [
+        "codMinimum",
+        "rewardMinimum",
+        "rewardPercent",
+        "onlinePercent",
+        "suggestionCount",
+      ].includes(n)
+    )
+      return n === "suggestionCount" ? "3" : "0";
+    if (v == null) return n === "ekartPickup" ? "radhe campus" : "";
     if (isMoney(n)) return String(Number(v) / 100);
     if (schedules.includes(n))
       return new Date(v as string).toISOString().slice(0, 16);
     return String(v);
   }
   function field(n: string) {
+    if (product && n === "description")
+      return (
+        <DescriptionEditor
+          key={n}
+          text={initial(n)}
+          html={initial("descriptionHtml")}
+        />
+      );
     if (n === "stock" && row._id)
       return (
         <p key={n} className="muted col-span-full">
@@ -168,7 +264,21 @@ export function Editor({
     if (n === "variants" || n === "specifications")
       return (
         <div key={n} className="col-span-full">
-          <Pairs variants={n === "variants"} initial={row[n]} />
+          {n === "specifications" ? (
+            <Specifications initial={row[n]} convert={addVariants} />
+          ) : (
+            <VariantFields
+              variants={variants}
+              defaultId={preferred?.id}
+              chooseDefault={chooseDefault}
+              change={setVariants}
+              add={() => addVariants([""])}
+              assets={assets}
+              update={update}
+              selling={selling}
+              regular={regular}
+            />
+          )}
         </div>
       );
     if (n === "dimensions")
@@ -176,7 +286,7 @@ export function Editor({
         <div className="grid grid-cols-3 col-span-full gap-2" key={n}>
           {["length", "width", "height"].map((k) => (
             <label className="capitalize" key={k}>
-              {k}
+              {k} (cm)
               <input
                 type="number"
                 min=".01"
@@ -203,7 +313,10 @@ export function Editor({
       );
     const date = schedules.includes(n),
       number = numeric.includes(n) || isMoney(n) || n === "value";
-    const required = !optional.includes(n) && !(n === "slug" && product);
+    const required =
+      !n.startsWith("ekart") &&
+      !optional.includes(n) &&
+      !(n === "slug" && product);
     const label =
       (n === "value" && type === "COMBO" ? "Combo price" : labels[n] || n) +
       (isMoney(n) ? " (₹)" : date ? " (UTC)" : n === "value" ? " (%)" : "");
@@ -229,7 +342,23 @@ export function Editor({
           {label}
           {required ? " *" : ""}
         </span>
-        {enums[n] ? (
+        {n === "desktopPosition" || n === "mobilePosition" ? (
+          <select
+            name={n}
+            defaultValue={
+              initial(n) || (n === "desktopPosition" ? "left" : "bottom")
+            }
+          >
+            {(n === "desktopPosition"
+              ? ["left", "right"]
+              : ["bottom", "top"]
+            ).map((value) => (
+              <option key={value} value={value}>
+                {value[0].toUpperCase() + value.slice(1)}
+              </option>
+            ))}
+          </select>
+        ) : enums[n] ? (
           <select
             value={n === "kind" ? campaign : type}
             name={n}
@@ -298,21 +427,31 @@ export function Editor({
             }
             required={required}
             defaultValue={initial(n)}
-            maxLength={n === "topTag" ? 40 : undefined}
+            maxLength={n === "topTag" || n === "bottomTag" ? 40 : undefined}
             placeholder={
-              n === "topTag"
-                ? "New arrival, Limited edition?"
-                : n === "tags"
-                  ? "Separate with commas"
-                  : n === "url"
-                    ? "/shop or https://…"
-                    : n === "courierTrackingUrl"
-                      ? "https://ekartlogistics.com/ekartlogistics-web/shipmenttrack/{trackingId}"
-                      : undefined
+              n === "bottomTag"
+                ? "Silicone texture"
+                : n === "topTag"
+                  ? "New arrival, Limited edition?"
+                  : n === "tags"
+                    ? "Separate with commas"
+                    : n === "url"
+                      ? "/shop or https://…"
+                      : n === "courierTrackingUrl"
+                        ? "https://ekartlogistics.com/ekartlogistics-web/shipmenttrack/{trackingId}"
+                        : undefined
             }
             step={isMoney(n) || n === "weight" ? 0.01 : undefined}
             min={number && n !== "priority" ? 0 : undefined}
-            max={n === "value" && type === "PERCENT" ? 100 : undefined}
+            max={
+              n === "suggestionCount"
+                ? 6
+                : n === "rewardPercent" || n === "onlinePercent"
+                  ? 99
+                  : n === "value" && type === "PERCENT"
+                    ? 100
+                    : undefined
+            }
             onChange={(e) => {
               const v = e.target.value;
               if (n === "name" && !manual) setSlug(slugify(v));
@@ -348,8 +487,15 @@ export function Editor({
             .split(",")
             .map((x) => x.trim())
             .filter(Boolean);
-        else if (name === "topTag") body.topTag = v;
-        else if (!v && settings && name === "courierTrackingUrl")
+        else if (name === "topTag" || name === "bottomTag") body[name] = v;
+        else if (product && name === "description") {
+          if (v.length > 10000 || /[<>]/.test(v))
+            throw Error(
+              "Use up to 10,000 characters without angle brackets in the description.",
+            );
+          body.description = v;
+          body.descriptionHtml = String(form.get("descriptionHtml") || "");
+        } else if (!v && settings && name === "courierTrackingUrl")
           body[name] = null;
         else if (!v) continue;
         else if (isMoney(name)) body[name] = Math.round(Number(v) * 100);
@@ -357,8 +503,7 @@ export function Editor({
           body[name] = Number(v);
         else if (schedules.includes(name))
           body[name] = new Date(v + "Z").toISOString();
-        else if (name === "variants" || name === "specifications")
-          body[name] = JSON.parse(v);
+        else if (name === "specifications") body[name] = JSON.parse(v);
         else body[name] = v;
       }
     if (product && (selling <= 0 || selling > regular))
@@ -382,7 +527,24 @@ export function Editor({
       throw Error("Choose one product per deal.");
     if (banner && !assets.image.length)
       throw Error("Choose a desktop banner before saving.");
-    for (const name of images) {
+    const choices = variants.map(variantValues);
+    if (product) {
+      if (
+        choices.some((v) => !v.name) ||
+        new Set(choices.map((v) => v.name.toLowerCase())).size !==
+          choices.length
+      )
+        throw Error("Give every variant a different name.");
+      for (const v of choices)
+        if (
+          v.regularPrice &&
+          v.regularPrice < (v.price ?? Math.round(selling * 100) + v.extra)
+        )
+          throw Error(v.name + ": selling price exceeds regular price.");
+      body.variants = choices;
+      body.defaultVariant = preferred?.name.trim() ?? null;
+    }
+    for (const name of [...images, ...variants.map((v) => v.id)]) {
       const ids: string[] = [];
       for (const [i, item] of assets[name].entries()) {
         function mark(fields: Partial<Upload>) {
@@ -406,7 +568,9 @@ export function Editor({
           throw e;
         }
       }
-      if (name === "images") body[name] = ids;
+      const variantIndex = variants.findIndex((v) => v.id === name);
+      if (variantIndex >= 0) choices[variantIndex].images = ids;
+      else if (name === "images") body[name] = ids;
       else if (ids.length || row[name]) body[name] = ids[0] || null;
     }
     set("Saving…");
@@ -415,6 +579,10 @@ export function Editor({
       body,
       row._id || settings ? "PUT" : "POST",
     );
+    if (product && (saved.bottomTag ?? "") !== body.bottomTag)
+      throw Error(
+        "The yellow strip was not saved. Reload the product and try again.",
+      );
     if (product && (saved.topTag ?? "") !== body.topTag)
       throw Error(
         "The top tag was not saved. Reload the product and try again.",
@@ -435,7 +603,7 @@ export function Editor({
     <form
       className="editor"
       onChange={(e) => {
-        if (product) {
+        if (product || banner) {
           const f = e.currentTarget;
           queueMicrotask(() => preview(Object.fromEntries(new FormData(f))));
         }
@@ -463,17 +631,93 @@ export function Editor({
           : (row._id ? "Edit " : "New ") +
             (section === "categories" ? "category" : section.slice(0, -1))}
       </h2>
+      <nav className="editorJump" aria-label="Jump to form section">
+        {groups[section].map(([title], i) => (
+          <a key={title} href={"#fields-" + i}>
+            {title.split(" " + String.fromCharCode(183))[0]}
+          </a>
+        ))}
+        {!!images.length && <a href="#media-fields">Images</a>}
+        <a href="#visibility-fields">
+          {settings ? "Payment options" : "Visibility"}
+        </a>
+      </nav>
       <fieldset
         disabled={!!saving}
         className="grid xl:grid-cols-[minmax(0,1.6fr)_minmax(320px,1fr)] gap-5 min-w-0"
       >
         <div className="space-y-4 min-w-0">
-          {groups[section].map(([title, names]) => (
-            <section key={title} className="panel">
+          {groups[section].map(([title, names], i) => (
+            <section id={"fields-" + i} key={title} className="panel">
               <h3>{title}</h3>
+              {title === "Checkout offers" && (
+                <p className="muted mb-4">
+                  The COD minimum and spend goal use the item subtotal after
+                  deals and coupons, before tax and delivery. The online
+                  discount applies after the spend discount. Enter whole
+                  percentages up to 99. Set a value to 0 to disable that
+                  feature.
+                </p>
+              )}
+              {title === "Ekart shipments" && (
+                <>
+                  <label className="!flex justify-between gap-3 mb-3">
+                    {labels.ekartAuto}
+                    <input
+                      type="checkbox"
+                      className="size-5 shrink-0"
+                      name="ekartAuto"
+                      defaultChecked={!!row.ekartAuto}
+                    />
+                  </label>
+                  <p className="muted">
+                    COD orders go immediately and online orders after payment.
+                    Surface shipping uses one parcel, stacking item heights.
+                    Defaults apply where product measurements are missing. The
+                    pickup alias is also used for returns. Turning this off
+                    pauses queued shipments. New orders placed while off stay
+                    manual.
+                  </p>
+                </>
+              )}
               <div className="grid sm:grid-cols-2 gap-4 items-start">
                 {names.split(" ").map(field)}
               </div>
+              {banner && title === "Text placement" && (
+                <div className="bannerPreviews">
+                  {["desktop", "mobile"].map((device) => {
+                    const portrait = device === "mobile";
+                    const desktop = assets.image[0]?.src;
+                    const phone = assets.mobileImage[0]?.src;
+                    const src = portrait ? phone || desktop : desktop;
+                    return (
+                      <figure key={device}>
+                        <figcaption>
+                          {portrait ? "Mobile" : "Desktop"}
+                        </figcaption>
+                        <div
+                          className="bannerMock"
+                          data-device={device}
+                          data-portrait={!!phone}
+                          data-side={String(draft.desktopPosition || "left")}
+                          data-mobile={String(draft.mobilePosition || "bottom")}
+                        >
+                          {src && <img src={src} alt="" />}
+                          <div>
+                            <strong>
+                              {String(draft.title || "Banner title")}
+                            </strong>
+                            {!!draft.subtitle && (
+                              <p>{String(draft.subtitle)}</p>
+                            )}
+                            <span>{String(draft.cta || "Explore")}</span>
+                          </div>
+                        </div>
+                      </figure>
+                    );
+                  })}
+                </div>
+              )}
               {title.startsWith("Pricing") && selling > 0 && regular > 0 && (
                 <p className="text-sm font-bold">
                   {selling > regular
@@ -489,7 +733,15 @@ export function Editor({
         </div>
         <div className="space-y-4 min-w-0">
           {images.length > 0 && (
-            <section className="panel">
+            <section id="media-fields" className="panel">
+              {banner && (
+                <p className="muted">
+                  Use a wide 1920 x 640 desktop photo and a portrait 1080 x 1350
+                  mobile photo. Leave space for text on the selected side.
+                  Without a mobile photo, phones show a crop of the desktop
+                  photo.
+                </p>
+              )}
               {images.map((n) => (
                 <Media
                   key={n}
@@ -514,7 +766,7 @@ export function Editor({
               </p>
             </section>
           )}
-          <div className="panel">
+          <div id="visibility-fields" className="panel">
             <h3>{settings ? "Payment options" : "Visibility"}</h3>
             {product && (
               <p className="muted">
@@ -522,27 +774,29 @@ export function Editor({
                 can select multiple products for each section.
               </p>
             )}
-            {switches.map((n) => (
-              <label key={n} className="!flex justify-between capitalize">
-                {labels[n] || n}
-                <input
-                  type="checkbox"
-                  className="size-5"
-                  name={n}
-                  defaultChecked={Boolean(
-                    row[n] ?? ["active", "cod"].includes(n),
-                  )}
-                />
-              </label>
-            ))}
+            {switches
+              .filter((n) => n !== "ekartAuto")
+              .map((n) => (
+                <label key={n} className="!flex justify-between capitalize">
+                  {labels[n] || n}
+                  <input
+                    type="checkbox"
+                    className="size-5"
+                    name={n}
+                    defaultChecked={Boolean(
+                      row[n] ?? ["active", "cod"].includes(n),
+                    )}
+                  />
+                </label>
+              ))}
           </div>
           {product && (
             <div className="panel">
               <h3>Storefront preview</h3>
               <article className="productCard relative max-w-64 mx-auto">
-                {assets.images[0]?.src ? (
+                {previewCover ? (
                   <img
-                    src={assets.images[0].src}
+                    src={previewCover}
                     alt="Cover preview"
                     className="aspect-square object-cover w-full"
                   />
@@ -560,6 +814,7 @@ export function Editor({
                     rating: Number(row.rating || 0),
                     reviewCount: Number(row.reviewCount || 0),
                     topTag: String(draft.topTag ?? ""),
+                    bottomTag: String(draft.bottomTag ?? ""),
                     featured: !!draft.featured,
                     bestSeller: !!draft.bestSeller,
                     specifications:
@@ -574,6 +829,8 @@ export function Editor({
                     p={{
                       price: Math.round(selling * 100),
                       regularPrice: Math.round(regular * 100),
+                      variants: variants.map(variantValues),
+                      defaultVariant: preferred?.name.trim(),
                     }}
                   />
                 )}

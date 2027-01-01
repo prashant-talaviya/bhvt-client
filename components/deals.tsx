@@ -1,18 +1,17 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+
 import Link from "next/link";
 import { Action, Empty, Loading, Problem, useData, Pager } from "./common";
 import { read } from "@/services/api";
 import { money, date } from "@/lib/utils";
-import { changeCart, openCartDrawer, useShop } from "@/store/shop";
-import { Picture } from "./products";
+import { openCartDrawer, useShop } from "@/store/shop";
+import { Picture, coverImage, defaultOption, optionPrice } from "./products";
 import type { Product, Deal } from "@/types";
 function Offer({ d }: { d: Deal }) {
   const [items, set] = useState<Product[]>(),
     [failed, fail] = useState(false),
-    { user } = useShop(),
-    router = useRouter();
+    { changeCart } = useShop();
   useEffect(() => {
     Promise.all(
       d.products.map((id) =>
@@ -25,22 +24,29 @@ function Offer({ d }: { d: Deal }) {
   if (failed) return <Empty>{d.title} is currently unavailable.</Empty>;
   if (!items) return <Loading />;
   return (
-    <div className="panel">
+    <div className="offerPanel panel">
       <div className="eyebrow">{d.kind}</div>
       <h3>{d.title}</h3>
       <div className="grid grid-cols-2 gap-3">
         {items.map((p) => (
           <Link key={p._id} href={"/product/" + p.slug}>
-            <Picture id={p.images[0]} alt={p.name} />
-            {p.name} · {money(p.price)}
+            <Picture id={coverImage(p)} alt={p.name} />
+            {p.name} · {money(optionPrice(p, defaultOption(p)).price)}
           </Link>
         ))}
       </div>
       <p>
         {d.type === "COMBO" ? (
           <>
-            <del>{money(items.reduce((n, p) => n + p.price, 0))}</del> Combo{" "}
-            {money(d.value)}
+            <del>
+              {money(
+                items.reduce(
+                  (n, p) => n + optionPrice(p, defaultOption(p)).price,
+                  0,
+                ),
+              )}
+            </del>{" "}
+            Combo {money(d.value)}
           </>
         ) : d.type === "FIXED" ? (
           money(d.value) + " off"
@@ -56,7 +62,6 @@ function Offer({ d }: { d: Deal }) {
         {items.every((i) => !i.variants.length && i.available > 0) && (
           <Action
             run={async () => {
-              if (!user) return router.push("/login?next=/deals");
               for (const p of items)
                 await changeCart({ product: p._id, quantity: 1 });
               openCartDrawer();

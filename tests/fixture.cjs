@@ -43,6 +43,13 @@ async function start() {
     ["one", "two"].map((word, i) => ({
       title: "Test campaign " + word,
       image: "bhavyta/banner-" + word,
+      ...(i
+        ? {
+            desktopPosition: "right",
+            mobilePosition: "top",
+            mobileImage: "bhavyta/phone-two",
+          }
+        : {}),
       priority: 2 - i,
       url: "/shop",
       start: new Date(0),
@@ -54,13 +61,20 @@ async function start() {
     password: await backend("bcrypt").hash("fixture-only-password", 10),
     role: "ADMIN",
   });
-  let code;
+  await Admin.create({
+    email: "owner@example.org",
+    password: await backend("bcrypt").hash("fixture-only-password", 10),
+    role: "SUPER_ADMIN",
+  });
+  let code, guestCode;
   mail.send = async (to, s, text) => {
+    if (to === "guest@example.org") guestCode = text.match(/\d{6}/)?.[0];
     if (to === "buyer@example.org") code = text.match(/\d{6}/)?.[0];
   };
   http
     .createServer(async (req, res) => {
       if (req.url === "/ready") return res.end("ok");
+      if (req.url === "/guest-code") return res.end(guestCode);
       if (req.url === "/test-code") return res.end(code);
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);

@@ -1,8 +1,10 @@
 @import "tailwindcss";
+@import "./store.css";
+@import "./workspace.css";
 @theme {
-  --color-wine: #1a2024;
+  --color-wine: #163d36;
   --color-ink: #1a2024;
-  --color-blush: #eff4f7;
+  --color-blush: #eff4f0;
   --font-sans: "DM Sans Variable", sans-serif;
   --font-serif: "DM Sans Variable", sans-serif;
 }
@@ -261,315 +263,7 @@
     width: 100%;
   }
 }
-.hero {
-  isolation: isolate;
-  display: flex;
-  align-items: center;
-  min-height: clamp(420px, 38vw, 720px);
-  background: #bb071a;
-  color: white;
-}
-.heroPicture {
-  z-index: -2;
-  object-position: 85% center;
-}
-.hero::before,
-.hero::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-}
-.hero::before {
-  background: linear-gradient(112deg, #8b0019 0%, #e60e21 35%, #ff4937 52%);
-  clip-path: polygon(0 0, 49% 0, 37% 100%, 0 100%);
-}
-.hero::after {
-  background: linear-gradient(
-    108deg,
-    transparent 27%,
-    #ffffff12 27.1%,
-    transparent 34%,
-    #ffffff17 34.1%,
-    transparent 42%
-  );
-  clip-path: polygon(0 0, 49% 0, 37% 100%, 0 100%);
-}
-.hero.care::before {
-  background: linear-gradient(110deg, #081b23, #015e5f 55%);
-}
-.heroText {
-  padding: 48px 0 54px 4.7%;
-}
-.heroText h1 {
-  font-size: clamp(42px, 5.45vw, 104px);
-  line-height: 0.99;
-  font-weight: 900;
-  letter-spacing: -0.055em;
-  max-width: 41%;
-  overflow-wrap: anywhere;
-}
-.heroTag {
-  display: inline-block;
-  background: #fcc50b;
-  color: #12171a;
-  font-size: clamp(11px, 1vw, 18px);
-  font-weight: 850;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  padding: 6px 13px;
-  margin-bottom: 18px;
-  transform: skew(-7deg);
-}
-.heroText p {
-  max-width: 36%;
-  font-size: clamp(15px, 1.34vw, 26px);
-  margin-top: 16px;
-  line-height: 1.32;
-}
-.heroText .btn {
-  background: #101416;
-  border-radius: 5px;
-  font-size: clamp(14px, 1.12vw, 20px);
-  font-weight: 800;
-  text-transform: uppercase;
-}
-.heroText .btn:hover {
-  background: white;
-  color: black;
-}
-.sliderControls {
-  display: flex;
-  position: absolute;
-  top: 50%;
-  left: 1.6%;
-  right: 1.6%;
-  justify-content: space-between;
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-.sliderControls button {
-  pointer-events: auto;
-}
-.benefits {
-  background: #f3f8fc;
-  border-top: 5px solid #fcc50b;
-}
-.benefits .wrap {
-  display: flex;
-  justify-content: space-around;
-  padding-block: 17px;
-}
-.benefits a {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  font-size: 14px;
-  line-height: 1.25;
-}
-.benefits svg {
-  width: 34px;
-  height: 34px;
-  stroke-width: 1.55;
-}
-.accentTitle {
-  position: relative;
-  font-weight: 800;
-}
-.accentTitle:after {
-  content: "";
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  background: #ed1c24;
-  height: 3px;
-  width: 26px;
-}
-section.wrap .cards {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-.productCard {
-  border: 1px solid #e5e9eb;
-  border-radius: 12px;
-  background: #fafafa;
-  overflow: hidden;
-  transition: box-shadow 0.2s;
-}
-.productCard:hover {
-  box-shadow: 0 5px 16px #09151d14;
-}
-.productCard .aspect-square {
-  border-radius: 0;
-  background: linear-gradient(135deg, #eef1f5, #d5dde1);
-}
-.productCard img {
-  transition: transform 0.3s;
-}
-.productCard:hover img {
-  transform: scale(1.045);
-}
-.productCard h3 {
-  margin: 0 11px;
-  padding: 12px 0 10px;
-  font-size: 15px;
-  line-height: 1.22;
-  font-weight: 800;
-  border-bottom: 1px dashed #d2d8dd;
-  overflow-wrap: anywhere;
-}
-.productCard > .row {
-  padding: 8px 11px 2px;
-  gap: 3px 8px !important;
-}
-.productCard > .row b {
-  width: 100%;
-  font-size: 18px;
-}
-.productCard .btn {
-  min-height: 36px;
-  font-size: 13px;
-}
-.featureStrip {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 3px;
-  background: #fcc50b;
-  padding: 5px 8px;
-  font-size: 11px;
-  font-weight: 800;
-  min-height: 30px;
-  border-radius: 0 0 9px 9px;
-}
-.featureStrip span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.featureStrip small {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  padding: 2px 5px;
-  background: white;
-  border-radius: 4px;
-  font-size: 11px;
-}
-.productBadge {
-  max-width: calc(100% - 52px);
-  overflow-wrap: anywhere;
-  position: absolute;
-  top: 11px;
-  left: 0;
-  background: #101416;
-  color: white;
-  padding: 4px 9px;
-  font-size: 11px;
-  font-weight: 650;
-  border-radius: 0 5px 5px 0;
-}
-@media (max-width: 1150px) {
-  section.wrap .cards {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .heroText {
-    padding-left: 5.5%;
-  }
-  .heroPicture {
-    object-position: 72% center;
-  }
-  .heroText h1 {
-    font-size: 5.35vw;
-  }
-}
-@media (max-width: 760px) {
-  .wrap {
-    width: 92%;
-  }
-  .hero {
-    align-items: start;
-    min-height: 510px;
-  }
-  .heroText {
-    padding: 30px 4% 270px;
-  }
-  .hero::before {
-    background: linear-gradient(128deg, #9b0017, #ff2626 93%);
-    clip-path: polygon(0 0, 100% 0, 100% 44%, 0 55%);
-  }
-  .hero::after {
-    clip-path: polygon(0 0, 100% 0, 100% 44%, 0 55%);
-  }
-  .heroText h1 {
-    font-size: clamp(35px, 10vw, 49px);
-    max-width: 94%;
-  }
-  .heroText p {
-    margin-top: 11px;
-    max-width: 93%;
-    font-size: 14px;
-  }
-  .heroTag {
-    margin-bottom: 10px;
-    font-size: 10px;
-    padding: 4px 9px;
-  }
-  .heroText .btn {
-    margin-top: 15px;
-    min-height: 38px !important;
-    font-size: 12px;
-    padding-inline: 18px !important;
-  }
-  .heroPicture {
-    height: 57% !important;
-    top: auto !important;
-    object-position: 94% center;
-  }
-  .sliderControls {
-    top: auto;
-    bottom: 14px;
-    right: 4%;
-    left: auto;
-    gap: 7px;
-    transform: none;
-  }
-  .sliderControls button {
-    padding: 6px;
-  }
-  .benefits a {
-    flex-direction: column;
-    text-align: center;
-    gap: 5px;
-    font-size: 11px;
-  }
-  .benefits .wrap {
-    padding-block: 12px;
-  }
-  .benefits svg {
-    width: 25px;
-    height: 25px;
-  }
-  section.wrap .cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .productCard h3 {
-    font-size: 14px;
-  }
-  .productCard .btn {
-    padding-inline: 4px !important;
-  }
-}
-@media (max-width: 370px) {
-  header .wrap {
-    width: 95%;
-    gap: 6px;
-  }
-  .productBadge {
-    font-size: 9px;
-  }
-}
-
+/* Store */
 .adminShell aside nav a {
   flex-shrink: 0;
 }
@@ -652,28 +346,21 @@ section.wrap .cards {
   object-fit: cover;
 }
 .recordGrid th {
-  background: #e9eef4;
+  background: #e8efef;
   white-space: nowrap;
 }
 .recordGrid tr:hover {
   background: #f8fafc;
 }
-.recordActions .btn {
-  min-height: 32px;
-  padding: 5px 9px;
-  font-size: 12px;
-  border-color: #ccd6df;
-}
-.recordActions .btn:last-child {
-  color: #b31623;
-}
 @media (min-width: 1024px) {
-  .adminShell aside {
+  .adminShell > aside {
     position: sticky;
     top: 0;
     height: 100vh;
     overflow: auto;
   }
+}
+@media (min-width: 761px) {
   .recordGrid td:last-child,
   .recordGrid th:last-child {
     position: sticky;
@@ -713,9 +400,6 @@ section.wrap .cards {
   }
   .recordGrid td:last-child:before {
     display: none;
-  }
-  .recordActions {
-    flex-wrap: wrap;
   }
 }
 
@@ -786,3 +470,17 @@ section.wrap .cards {
 }
 
 body:has(dialog.confirmation[open]) { overflow: hidden; }
+
+.description-editor .ql-toolbar {background:#f7fafc;border-radius:10px 10px 0 0}
+.description-editor .ql-container {height:auto;border-radius:0 0 10px 10px;font:inherit}
+.description-editor .ql-editor {min-height:220px;max-height:55vh}
+.product-description {overflow-wrap:anywhere}
+.product-description h2 {font-size:1.5em;font-weight:700}
+.product-description h3 {font-size:1.25em;font-weight:600}
+.product-description ul {list-style:disc;padding-left:1.6em}
+.product-description ol {list-style:decimal;padding-left:1.6em}
+.product-description blockquote {border-left:3px solid #ccc;padding-left:1em}
+.product-description a {text-decoration:underline}
+.product-description .ql-align-center {text-align:center}
+.product-description .ql-align-right {text-align:right}
+.product-description .ql-align-justify {text-align:justify}

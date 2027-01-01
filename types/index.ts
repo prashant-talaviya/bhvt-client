@@ -21,6 +21,7 @@ export type Product = {
   slug: string;
   sku: string;
   topTag?: string;
+  bottomTag?: string;
   featured?: boolean;
   bestSeller?: boolean;
   dealOfTheDay?: boolean;
@@ -32,8 +33,16 @@ export type Product = {
   reviewCount: number;
   discount: number;
   available: number;
-  variants: { name: string; extra: number }[];
+  defaultVariant?: string | null;
+  variants: {
+    name: string;
+    extra?: number;
+    price?: number;
+    regularPrice?: number;
+    images?: string[];
+  }[];
   description?: string;
+  descriptionHtml?: string;
   shortDescription?: string;
   specifications: { key: string; value: string }[];
   brand?: string;
@@ -44,7 +53,9 @@ export type Banner = {
   title: string;
   subtitle?: string;
   image: string;
-  mobileImage?: string;
+  mobileImage?: string | null;
+  desktopPosition?: "left" | "right";
+  mobilePosition?: "top" | "bottom";
   cta?: string;
   url: string;
 };
@@ -88,6 +99,23 @@ export type Line = {
   total: number;
 };
 export type Cart = {
+  rewardSaving?: number;
+  onlineSaving?: number;
+  checkout?: {
+    net: number;
+    codMinimum: number;
+    freeAbove: number;
+    rewardMinimum: number;
+    rewardPercent: number;
+    onlinePercent: number;
+    suggestionCount: number;
+    online: {
+      onlineSaving: number;
+      tax: number;
+      discount: number;
+      total: number;
+    };
+  };
   items: Line[];
   subtotal: number;
   discount: number;
@@ -105,6 +133,8 @@ export type Order = Cart & {
   status: string;
   payment: string;
   method: string;
+  ekartStatus?: string;
+  ekartReason?: string;
   tracking?: string;
   trackingUrl?: string;
   history: { status: string; at: string }[];

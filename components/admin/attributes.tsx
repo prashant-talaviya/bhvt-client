@@ -1,24 +1,20 @@
 "use client";
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
-export function Pairs({
-  variants,
+export function Specifications({
   initial,
+  convert,
 }: {
-  variants: boolean;
   initial: unknown;
+  convert: (names: string[]) => boolean;
 }) {
   const [pairs, set] = useState<{ id: number; key: string; value: string }[]>(
     () =>
       Array.isArray(initial)
-        ? initial.map((v, i) => ({
-            id: i,
-            key: variants ? v.name : v.key,
-            value: variants ? String(v.extra / 100) : v.value,
-          }))
+        ? initial.map((v, i) => ({ id: i, key: v.key, value: v.value }))
         : [],
   );
-  const kind = variants ? "variant" : "specification";
+  const kind = "specification";
   return (
     <div className="space-y-3">
       <div className="row justify-between">
@@ -27,23 +23,28 @@ export function Pairs({
           type="button"
           className="action inline-flex items-center gap-1"
           onClick={() =>
-            set([
-              ...pairs,
-              { id: Date.now(), key: "", value: variants ? "0" : "" },
-            ])
+            set([...pairs, { id: Date.now(), key: "", value: "" }])
           }
         >
           <Plus size={16} />
           Add {kind}
         </button>
       </div>
+      <p className="muted">
+        Specifications describe the whole product. To create choices, enter an
+        attribute like Colour and values like Red, Blue, then convert them to
+        variants.
+      </p>
       {pairs.map((v, i) => (
-        <div className="flex items-end gap-2" key={v.id}>
-          <label className="flex-1 min-w-0">
-            {variants ? "Option name" : "Attribute"}
+        <div
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2"
+          key={v.id}
+        >
+          <label className="col-span-full min-w-0">
+            Attribute
             <input
               required
-              placeholder={variants ? "Large" : "Material"}
+              placeholder="Material"
               value={v.key}
               onChange={(e) =>
                 set(
@@ -54,15 +55,12 @@ export function Pairs({
               }
             />
           </label>
-          <label className="flex-1 min-w-0">
-            {variants ? "Extra price (₹)" : "Value"}
+          <label className="col-span-full min-w-0">
+            Value
             <input
               required
-              type={variants ? "number" : "text"}
-              step={variants ? "0.01" : undefined}
-              min={variants ? 0 : undefined}
               value={v.value}
-              placeholder={variants ? "0" : "Steel"}
+              placeholder="Steel"
               onChange={(e) =>
                 set(
                   pairs.map((p) =>
@@ -72,6 +70,21 @@ export function Pairs({
               }
             />
           </label>
+          <button
+            type="button"
+            className="action justify-self-start py-2"
+            disabled={!v.key.trim() || !v.value.trim()}
+            onClick={() => {
+              const names = v.value
+                .split(",")
+                .map((x) => x.trim())
+                .filter(Boolean)
+                .map((x) => v.key.trim() + ": " + x);
+              if (convert(names)) set(pairs.filter((p) => p !== v));
+            }}
+          >
+            Convert to variants
+          </button>
           <button
             type="button"
             className="py-3"
@@ -85,13 +98,7 @@ export function Pairs({
       <input
         type="hidden"
         name={kind + "s"}
-        value={JSON.stringify(
-          pairs.map((v) =>
-            variants
-              ? { name: v.key, extra: Math.round(+v.value * 100) }
-              : { key: v.key, value: v.value },
-          ),
-        )}
+        value={JSON.stringify(pairs.map(({ key, value }) => ({ key, value })))}
       />
     </div>
   );

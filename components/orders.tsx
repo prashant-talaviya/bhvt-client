@@ -80,12 +80,17 @@ export function OrderView({ o }: { o: Order }) {
       </div>
       <div className="panel">
         <h3>Order progress</h3>
-        {o.history.map((s, i) => (
-          <div className="row" key={i}>
-            <span className="bg-wine size-2 rounded-full" />
-            {s.status.replaceAll("_", " ")} · {date(s.at)}
-          </div>
-        ))}
+        <ol className="orderTimeline">
+          {o.history.map((s, i) => (
+            <li
+              key={i}
+              aria-current={i === o.history.length - 1 ? "step" : undefined}
+            >
+              <b>{s.status.replaceAll("_", " ")}</b>
+              <time dateTime={String(s.at)}>{date(s.at)}</time>
+            </li>
+          ))}
+        </ol>
         {o.tracking && (
           <p>
             Tracking ID · {o.tracking}

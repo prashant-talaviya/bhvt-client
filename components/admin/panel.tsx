@@ -1,6 +1,15 @@
 "use client";
+import {
+  Finder,
+  groups,
+  sections,
+  initialFilters,
+  RecordFilters,
+  CreateButton,
+  createSections,
+} from "./navigation";
 import { Brand } from "@/components/brand";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
@@ -19,6 +28,10 @@ import {
 import { Logout } from "../auth";
 import { write } from "@/services/api";
 import {
+  Eye,
+  Pencil,
+  Trash2,
+  RefreshCw,
   Inbox,
   LayoutDashboard,
   Package,
@@ -41,16 +54,7 @@ const Dashboard = dynamic(
   { loading: Loading },
 );
 const columns: Record<string, string[]> = {
-  products: [
-    "name",
-    "sku",
-    "price",
-    "available",
-    "featured",
-    "bestSeller",
-    "homepage",
-    "active",
-  ],
+  products: ["name", "price", "homepage", "active"],
   categories: ["name", "slug", "priority", "active"],
   deals: ["title", "kind", "type", "end", "active"],
   coupons: ["code", "type", "used", "limit", "end", "active"],
@@ -146,12 +150,49 @@ function Thumbnail({ row }: { row: Row }) {
     </span>
   );
 }
-const sections = [
-  "dashboard",
-  ...Object.keys(columns),
-  "enquiries",
-  "settings",
-];
+function EkartNotice({ status, reason }: { status: unknown; reason: unknown }) {
+  if (!status) return null;
+  const problem =
+    status === "REVIEW" ||
+    (["QUEUED", "CANCEL_PENDING"].includes(String(status)) && !!reason);
+  return (
+    <div
+      className={
+        "my-2 rounded-lg p-2 text-xs leading-5 normal-case whitespace-normal " +
+        (problem
+          ? "min-w-40 bg-amber-50 text-amber-950"
+          : "bg-slate-50 text-slate-700")
+      }
+    >
+      <b>
+        Ekart{" "}
+        {status === "REVIEW"
+          ? "needs review"
+          : String(status).toLowerCase().replaceAll("_", " ")}
+      </b>
+      {problem && (
+        <p>
+          {String(
+            reason || "Check the order number in Ekart before booking again.",
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+function columnName(n: string) {
+  return (
+    (
+      {
+        sku: "SKU",
+        createdAt: "Date",
+        fullName: "Full name",
+        displayName: "Reviewer",
+        bestSeller: "Best seller",
+      } as Record<string, string>
+    )[n] || n
+  );
+}
 const transitions: Record<string, string[]> = {
   PENDING: ["CANCELLED"],
   CONFIRMED: ["PROCESSING", "CANCELLED"],
@@ -180,36 +221,84 @@ function Cell({ name, v }: { name: string; v: unknown }) {
   );
 }
 export function Admin({ section }: { section: string }) {
+  const params = useSearchParams();
+  const [expanded, expand] = useState(false);
   const me = useData<User>("admin/auth/me"),
     superAdmin = me.data?.data.role === "SUPER_ADMIN";
+  const role = me.data?.data.role;
+  useEffect(() => {
+    const bridge = (
+      window as Window & {
+        ReactNativeWebView?: { postMessage(value: string): void };
+      }
+    ).ReactNativeWebView;
+    if (!bridge || !role || me.error) return;
+    function send(event: string) {
+      bridge?.postMessage(JSON.stringify({ event, section, role }));
+    }
+    function register(e: Event) {
+      const token = (e as CustomEvent).detail;
+      if (typeof token !== "string" && token !== null) return;
+      void write("admin/push", { token }).then(
+        () => send(token ? "enabled" : "disabled"),
+        () => send("failed"),
+      );
+    }
+    window.addEventListener("bhavyta-push", register);
+    send("ready");
+    return () => window.removeEventListener("bhavyta-push", register);
+  }, [role, section, me.error]);
   return (
     <div className="adminShell bg-[#f3f6fa] min-h-screen lg:grid lg:grid-cols-[220px_minmax(0,1fr)]">
       <aside className="bg-[#151c24] text-white p-5">
-        <Brand />
-        <p className="text-xs tracking-widest mt-2">ADMIN</p>
-        <nav className="flex lg:grid overflow-x-auto my-6 gap-1">
-          {sections
-            .filter((s) => s !== "settings" || superAdmin)
-            .map((s) => (
-              <Link
-                className={
-                  "flex gap-3 items-center capitalize hover:!text-white text-sm rounded-lg px-4 py-3 hover:bg-white/10 " +
-                  (s === section
-                    ? "bg-white/15 border-l-2 border-[#ff3943]"
-                    : "")
-                }
-                href={"/admin/" + s}
-                key={s}
-              >
-                <NavIcon name={s} />
-                {s}
-              </Link>
+        <div className="staffBrand">
+          <Brand />
+          <div>
+            Bhavyta<small>{superAdmin ? "Super admin" : "Admin"}</small>
+          </div>
+          <a
+            href="#admin-navigation"
+            className="staffToggle lg:hidden"
+            aria-expanded={expanded}
+            aria-controls="admin-navigation"
+            onClick={(e) => {
+              e.preventDefault();
+              expand(!expanded);
+            }}
+          >
+            {expanded ? "Close" : "Menu"}
+          </a>
+        </div>
+        <nav
+          id="admin-navigation"
+          data-expanded={expanded}
+          aria-label="Administration"
+        >
+          {groups
+            .filter(([, first]) => first !== "settings" || superAdmin)
+            .map(([label, ...links]) => (
+              <div className="navGroup" key={label}>
+                <span>{label}</span>
+                {links.map((s) => (
+                  <Link
+                    className="flex gap-3 items-center capitalize text-sm rounded-lg"
+                    key={s}
+                    aria-current={section === s ? "page" : undefined}
+                    onClick={() => expand(false)}
+                    href={"/admin/" + s}
+                  >
+                    <NavIcon name={s} />
+                    {s}
+                  </Link>
+                ))}
+              </div>
             ))}
         </nav>
         <Logout admin />
       </aside>
-      <div className="min-w-0 p-4 md:p-9">
+      <div className="staffContent min-w-0 p-4 md:p-9">
         <h1 className="capitalize !text-[28px] mb-5">{section}</h1>
+        <Finder superAdmin={superAdmin} />
         {section === "dashboard" ? (
           <Dashboard />
         ) : section === "settings" ? (
@@ -219,9 +308,9 @@ export function Admin({ section }: { section: string }) {
             <Empty>Super administrator access required.</Empty>
           )
         ) : section === "enquiries" ? (
-          <Enquiries />
+          <Enquiries key={params.toString()} />
         ) : sections.includes(section) ? (
-          <Records section={section} />
+          <Records key={params.toString()} section={section} />
         ) : (
           <Empty>Unknown section</Empty>
         )}
@@ -329,22 +418,29 @@ function NewReview({ done }: { done: () => Promise<void> }) {
     </form>
   );
 }
+function applyFilters(value: string) {
+  window.history.replaceState(
+    null,
+    "",
+    window.location.pathname + (value ? "?" + value : ""),
+  );
+}
 function Records({ section }: { section: string }) {
   const query = useSearchParams(),
     [page, setPage] = useState(1),
-    [filters, filter] = useState(""),
+    filters = initialFilters(section, new URLSearchParams(query)),
     [selected, set] = useState<Row | undefined>(
-      query.has("add") ? {} : undefined,
+      createSections.includes(section) && query.has("add") ? {} : undefined,
     );
   const path = "admin/" + section,
     search = ["customers", "orders"].includes(section);
-  const { data, error, mutate } = useData<Row[]>(
+  const { data, error, mutate, isValidating } = useData<Row[]>(
     "admin/" +
       (search ? "search-" : "") +
       section +
       "?page=" +
       page +
-      "&limit=15" +
+      "&limit=15&" +
       filters,
   );
   const crud = [
@@ -354,7 +450,49 @@ function Records({ section }: { section: string }) {
     "banners",
     "deals",
   ].includes(section);
+  function heading(key: string) {
+    if (section === "products")
+      return (
+        (
+          {
+            name: "Product",
+            price: "Price / Stock",
+            active: "Status",
+          } as Record<string, string>
+        )[key] ?? columnName(key)
+      );
+    return columnName(key);
+  }
+  function deleteProduct(row: Row, compact = false) {
+    return (
+      <Action
+        variant="outline"
+        aria-label="Delete product"
+        className="!text-red-700 !border-red-200 hover:!bg-red-50"
+        confirm={
+          "Delete " +
+          String(row.name) +
+          " (" +
+          String(row.sku) +
+          ") from the catalog and storefront? Past orders will be kept."
+        }
+        confirmLabel="Delete product"
+        success="Product deleted"
+        run={async () => {
+          await write("admin/products/" + row._id, {}, "DELETE");
+          if (selected?._id === row._id) close();
+          if (page > 1 && data?.data.length === 1) setPage(page - 1);
+          await mutate();
+        }}
+      >
+        <Trash2 size={16} aria-hidden />
+        {compact ? "Delete" : "Delete product"}
+      </Action>
+    );
+  }
   function close() {
+    if (query.has("add"))
+      window.history.replaceState(null, "", "/admin/" + section);
     set(undefined);
   }
   async function refresh() {
@@ -362,12 +500,29 @@ function Records({ section }: { section: string }) {
     close();
   }
   return (
-    <div className="space-y-5">
+    <div className="records space-y-5">
       {selected && (
         <div className="space-y-4">
-          <button className="action" onClick={close}>
-            ← Back to list
-          </button>
+          <div className="recordToolbar">
+            <button className="action" onClick={close}>
+              ← Back to list
+            </button>
+            {selected.sku != null &&
+              ["inventory", "products"].includes(section) && (
+                <Link
+                  className="action"
+                  href={
+                    "/admin/" +
+                    (section === "products" ? "inventory" : "products") +
+                    "?q=" +
+                    encodeURIComponent(String(selected.sku))
+                  }
+                >
+                  {section === "products" ? "Manage stock" : "View product"}
+                </Link>
+              )}
+            {section === "products" && selected._id && deleteProduct(selected)}
+          </div>
           {section === "reviews" ? (
             <NewReview
               done={async () => {
@@ -397,52 +552,40 @@ function Records({ section }: { section: string }) {
       )}
       {!selected && (
         <>
-          {(crud || section === "reviews") && (
-            <Button onClick={() => set({})}>
-              Add {section === "categories" ? "category" : section.slice(0, -1)}
-            </Button>
-          )}
-          {section === "products" && (
-            <p className="muted">
-              Check any number of products for each homepage section. Each gets
-              its own card. Prices stay unchanged.
-            </p>
-          )}
-          {search && (
-            <form
-              className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const params = new URLSearchParams();
-                new FormData(e.currentTarget).forEach((v, k) => {
-                  if (v) params.set(k, String(v));
-                });
-                filter("&" + params);
-                setPage(1);
-              }}
-            >
-              {section === "orders" ? (
-                <>
-                  <input name="number" placeholder="Exact order number" />
-                  <select name="status" aria-label="Status">
-                    <option value="">All statuses</option>
-                    {[
-                      ...Object.keys(transitions),
-                      "CANCELLED",
-                      "RETURNED",
-                      "REFUNDED",
-                    ].map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
-                  <input aria-label="Order date" name="day" type="date" />
-                </>
-              ) : (
-                <input name="q" placeholder="Name, email or mobile" />
+          <div className="row justify-between">
+            {data?.meta && (
+              <span className="muted" aria-live="polite">
+                {data.meta.total} {data.meta.total === 1 ? "record" : "records"}
+                {filters ? " matching filters" : ""}
+              </span>
+            )}
+            <div className="row">
+              <button
+                type="button"
+                className="refreshRecords"
+                disabled={isValidating}
+                onClick={() => void mutate().catch(() => {})}
+                aria-label="Refresh records"
+                title="Refresh records"
+              >
+                <RefreshCw
+                  className={isValidating ? "motion-safe:animate-spin" : ""}
+                  size={17}
+                />
+              </button>
+              {createSections.includes(section) && (
+                <CreateButton section={section} create={() => set({})} />
               )}
-              <Button>Search</Button>
-            </form>
-          )}
+            </div>
+          </div>
+          <RecordFilters
+            section={section}
+            filters={filters}
+            apply={(v) => {
+              applyFilters(v);
+              setPage(1);
+            }}
+          />
           {section === "inventory" && (
             <p>
               Inventory is sorted from lowest available stock. Zero indicates
@@ -456,13 +599,19 @@ function Records({ section }: { section: string }) {
           ) : !data.data.length ? (
             <Empty>No records found.</Empty>
           ) : (
-            <div className="recordGrid overflow-auto bg-white rounded-xl">
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label={section + " records"}
+              data-section={section}
+              className="recordGrid overflow-auto bg-white rounded-xl"
+            >
               <table className="w-full">
                 <thead>
                   <tr>
                     {columns[section].map((n) => (
                       <th key={n} className="capitalize">
-                        {n.replace(/[A-Z]/g, (v) => " " + v.toLowerCase())}
+                        {heading(n)}
                       </th>
                     ))}
                     <th>Actions</th>
@@ -473,11 +622,25 @@ function Records({ section }: { section: string }) {
                     <tr key={row._id}>
                       {columns[section].map((n) => (
                         <td
-                          data-name={n}
+                          data-name={heading(n)}
+                          data-field={n}
                           className="max-w-72 break-words"
                           key={n}
                         >
-                          {section === "orders" && n === "items" ? (
+                          {section === "products" && n === "price" ? (
+                            <div className="stockSummary">
+                              <b>{money(Number(row.price))}</b>
+                              <small>{String(row.available)} available</small>
+                            </div>
+                          ) : section === "orders" && n === "number" ? (
+                            <>
+                              <b>{String(row.number)}</b>
+                              <EkartNotice
+                                status={row.ekartStatus}
+                                reason={row.ekartReason}
+                              />
+                            </>
+                          ) : section === "orders" && n === "items" ? (
                             <div className="sm:min-w-48">
                               <OrderItems
                                 compact
@@ -488,8 +651,22 @@ function Records({ section }: { section: string }) {
                             section !== "deals" ? (
                             <div className="flex items-center gap-3 min-w-40">
                               <Thumbnail row={row} />
-                              <b>
-                                {String(row[n])}
+                              <b className="min-w-0">
+                                {["products", "inventory"].includes(section) ? (
+                                  <span
+                                    className="adminProductTitle"
+                                    title={String(row[n])}
+                                  >
+                                    {String(row[n])}
+                                  </span>
+                                ) : (
+                                  String(row[n])
+                                )}
+                                {section === "products" && (
+                                  <small className="block text-slate-500 font-normal wrap-anywhere">
+                                    SKU {String(row.sku)}
+                                  </small>
+                                )}
                                 {section === "products" &&
                                   typeof row.topTag === "string" &&
                                   row.topTag !== "" && (
@@ -503,7 +680,19 @@ function Records({ section }: { section: string }) {
                             (row.product as Product | null)?.name ||
                             "Unavailable"
                           ) : n === "homepage" ? (
-                            <HomepageOptions row={row} refresh={mutate} />
+                            <div>
+                              <HomepageOptions row={row} refresh={mutate} />
+                              {(!!row.featured || !!row.bestSeller) && (
+                                <small className="block mt-1 font-medium text-teal-800">
+                                  {[
+                                    row.featured && "Featured",
+                                    row.bestSeller && "Bestseller",
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" / ")}
+                                </small>
+                              )}
+                            </div>
                           ) : n === "active" ? (
                             <span
                               className={
@@ -514,13 +703,20 @@ function Records({ section }: { section: string }) {
                             >
                               {row.active ? "Active" : "Hidden"}
                             </span>
+                          ) : n === "status" || n === "payment" ? (
+                            <span
+                              className="stateTag"
+                              data-state={String(row[n])}
+                            >
+                              {String(row[n]).replaceAll("_", " ")}
+                            </span>
                           ) : (
                             <Cell name={n} v={row[n]} />
                           )}
                         </td>
                       ))}
                       <td>
-                        <div className="recordActions flex gap-3 items-center whitespace-nowrap">
+                        <div className="recordActions">
                           {section === "reviews" ? (
                             ["APPROVED", "REJECTED", "HIDDEN"].map((status) => (
                               <Action
@@ -541,12 +737,17 @@ function Records({ section }: { section: string }) {
                             ))
                           ) : (
                             <button
-                              className="action"
+                              className="btn recordPrimary"
                               onClick={() => {
                                 set(row);
                                 window.scrollTo(0, 0);
                               }}
                             >
+                              {crud || section === "inventory" ? (
+                                <Pencil size={15} aria-hidden />
+                              ) : (
+                                <Eye size={16} aria-hidden />
+                              )}
                               {crud
                                 ? "Edit"
                                 : section === "inventory"
@@ -575,19 +776,26 @@ function Records({ section }: { section: string }) {
                               {row.active ? "Disable" : "Enable"}
                             </Action>
                           )}
-                          {crud && (
-                            <Action
-                              variant="outline"
-                              confirm="Archive this record?"
-                              confirmLabel="Archive"
-                              run={async () => {
-                                await write(path + "/" + row._id, {}, "DELETE");
-                                await mutate();
-                              }}
-                            >
-                              Delete
-                            </Action>
-                          )}
+                          {section === "products"
+                            ? deleteProduct(row, true)
+                            : crud && (
+                                <Action
+                                  variant="outline"
+                                  className="recordArchive"
+                                  confirm="Archive this record?"
+                                  confirmLabel="Archive"
+                                  run={async () => {
+                                    await write(
+                                      path + "/" + row._id,
+                                      {},
+                                      "DELETE",
+                                    );
+                                    await mutate();
+                                  }}
+                                >
+                                  Archive
+                                </Action>
+                              )}
                         </div>
                       </td>
                     </tr>
@@ -684,12 +892,107 @@ function Customer({ row }: { row: Row }) {
           <div key={v._id} className="space-y-2 border-t border-stone-200 py-3">
             <OrderItems compact items={v.items} />
             <p>
-              {v.number} · {v.status} · {money(v.total)}
+              <Link
+                className="action"
+                href={"/admin/orders?number=" + encodeURIComponent(v.number)}
+              >
+                #{v.number}
+              </Link>{" "}
+              · {v.status} · {money(v.total)}
             </p>
           </div>
         ))
       )}
     </div>
+  );
+}
+type Parcel = {
+  revision: string;
+  retry: boolean;
+  weight: number;
+  length: number;
+  width: number;
+  height: number;
+  pickup: string;
+};
+function DeliveryEditor({
+  order,
+  close,
+  saved,
+}: {
+  order: Order;
+  close: () => void;
+  saved: () => Promise<void>;
+}) {
+  const [saving, setSaving] = useState(false);
+  const fields = [
+    ["fullName", "Full name"],
+    ["mobile", "Mobile number"],
+    ["house", "House or flat number"],
+    ["address", "Street and locality"],
+    ["landmark", "Landmark (optional)"],
+    ["pincode", "PIN code"],
+    ["city", "City"],
+    ["state", "State"],
+  ] as const;
+  return (
+    <form
+      className="panel space-y-4"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const values = Object.fromEntries(new FormData(event.currentTarget));
+        if (!String(values.landmark).trim()) delete values.landmark;
+        setSaving(true);
+        await attempt(async () => {
+          await write("admin/order-address/" + order._id, values, "PATCH");
+          await saved();
+          close();
+        }, "Delivery details updated");
+        setSaving(false);
+      }}
+    >
+      <h3>Edit customer details</h3>
+      <p className="muted">
+        Changes apply only to this order. The customer's profile and saved
+        addresses stay the same.
+      </p>
+      <fieldset disabled={saving} className="grid gap-3 sm:grid-cols-2">
+        {fields.map(([key, label]) => (
+          <label key={key}>
+            {label}
+            <input
+              name={key}
+              defaultValue={order.address[key] || ""}
+              required={key !== "landmark"}
+              inputMode={
+                key === "mobile" || key === "pincode" ? "numeric" : undefined
+              }
+              maxLength={key === "mobile" ? 10 : key === "pincode" ? 6 : 200}
+              pattern={
+                key === "mobile"
+                  ? "[6-9][0-9]{9}"
+                  : key === "pincode"
+                    ? "[1-9][0-9]{5}"
+                    : undefined
+              }
+            />
+          </label>
+        ))}
+      </fieldset>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className="action" disabled={saving}>
+          {saving ? "Saving…" : "Save customer details"}
+        </button>
+        <button
+          type="button"
+          className="action"
+          disabled={saving}
+          onClick={close}
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }
 function OrderTools({
@@ -699,6 +1002,9 @@ function OrderTools({
   order: Order;
   refresh: Refresh;
 }) {
+  const [parcel, preview] = useState<Parcel>(),
+    [editing, edit] = useState(false),
+    [checked, verify] = useState(false);
   const detail = useData<Order>("admin/orders/" + initial._id),
     o = detail.data?.data ?? initial;
   const [status, set] = useState(o.status),
@@ -717,10 +1023,144 @@ function OrderTools({
     ]
       .filter(Boolean)
       .join("\n");
+  const editable =
+    !o.tracking &&
+    ["PENDING", "CONFIRMED", "PROCESSING", "PACKED"].includes(o.status) &&
+    ["", "SKIPPED", "QUEUED"].includes(o.ekartStatus ?? "");
+  if (editing && editable)
+    return (
+      <div className="space-y-5">
+        <h3>{o.number}</h3>
+        <DeliveryEditor
+          order={o}
+          close={() => edit(false)}
+          saved={async () => {
+            await Promise.all([detail.mutate(), refresh()]);
+          }}
+        />
+      </div>
+    );
   return (
     <div className="space-y-5">
       <h3 className="break-all">{o.number}</h3>
+      {editable ? (
+        <button
+          type="button"
+          className="action"
+          onClick={() => {
+            preview(undefined);
+            verify(false);
+            edit(true);
+          }}
+        >
+          <Pencil size={16} /> Edit customer details &amp; address
+        </button>
+      ) : (
+        <p className="muted">
+          Customer details are locked for this order’s current shipment or order
+          status.
+        </p>
+      )}
       <OrderView o={o} />
+      <EkartNotice status={o.ekartStatus} reason={o.ekartReason} />
+      {!o.tracking &&
+        ["CONFIRMED", "PROCESSING", "PACKED"].includes(o.status) &&
+        (o.method === "COD" || o.payment === "PAID") &&
+        ["", "SKIPPED", "QUEUED", "REVIEW"].includes(o.ekartStatus ?? "") && (
+          <section className="panel space-y-3">
+            <h3>Ekart shipment</h3>
+            {hasUnsavedChanges && (
+              <p className="muted">
+                Save or discard your order edits before shipping.
+              </p>
+            )}
+            {!parcel ? (
+              <Action
+                disabled={hasUnsavedChanges}
+                run={async () => {
+                  verify(false);
+                  preview(
+                    await write<Parcel>("admin/ekart/preview", {
+                      order: o._id,
+                    }),
+                  );
+                }}
+              >
+                Send to Ekart
+              </Action>
+            ) : (
+              <>
+                <p>
+                  Check the delivery address above before booking this surface
+                  shipment.
+                </p>
+                <p>
+                  <b>Pickup</b> {parcel.pickup}
+                </p>
+                <p>
+                  <b>One parcel</b> {parcel.weight} g, {parcel.length} x{" "}
+                  {parcel.width} x {parcel.height} cm
+                </p>
+                <p>
+                  <b>
+                    {o.method === "COD" ? "Collect on delivery" : "Paid online"}
+                  </b>{" "}
+                  {money(o.total)}
+                </p>
+                {parcel.retry && (
+                  <label className="flex items-start gap-2">
+                    <input
+                      className="!size-5 shrink-0"
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) => verify(e.target.checked)}
+                    />
+                    I checked Ekart and no shipment exists for #{o.number}.
+                  </label>
+                )}
+                <div className="row">
+                  <Action
+                    disabled={hasUnsavedChanges || (parcel.retry && !checked)}
+                    run={async () => {
+                      try {
+                        const result = await write<{
+                          status: string;
+                          reason?: string;
+                          tracking?: string;
+                        }>("admin/ekart/send", {
+                          order: o._id,
+                          revision: parcel.revision,
+                          checkedEkart: checked,
+                        });
+                        if (result.tracking) track(result.tracking);
+                        if (result.status === "BOOKED")
+                          toast.success(
+                            "Ekart booked. Tracking ID " + result.tracking,
+                          );
+                        else
+                          toast.error(
+                            result.reason || "Check Ekart shipment status.",
+                          );
+                      } finally {
+                        preview(undefined);
+                        await Promise.all([detail.mutate(), refresh()]);
+                      }
+                    }}
+                  >
+                    Confirm shipment
+                  </Action>
+                  <button
+                    type="button"
+                    className="action"
+                    onClick={() => preview(undefined)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
+        )}
       <div className="panel">
         <label>
           Order status
@@ -843,21 +1283,38 @@ type Enquiry = {
   resolved: boolean;
 };
 function Enquiries() {
+  const query = useSearchParams();
   const [page, setPage] = useState(1);
+  const filters = initialFilters("enquiries", new URLSearchParams(query));
   const { data, error, mutate } = useData<Enquiry[]>(
-    "admin/enquiries?page=" + page,
+    "admin/enquiries?page=" + page + "&" + filters,
   );
   if (error) return <Problem error={error} retry={mutate} />;
   if (!data) return <Loading />;
   return (
     <div className="space-y-4">
       <div className="row justify-between">
-        <p>Contact form submissions, newest first</p>
+        <p className="muted">
+          {data.meta?.total} {data.meta?.total === 1 ? "enquiry" : "enquiries"},
+          newest first
+        </p>
         <Button variant="outline" onClick={() => mutate()}>
           Refresh
         </Button>
       </div>
-      {!data.data.length && <Empty>No enquiries yet.</Empty>}
+      <RecordFilters
+        section="enquiries"
+        filters={filters}
+        apply={(v) => {
+          applyFilters(v);
+          setPage(1);
+        }}
+      />
+      {!data.data.length && (
+        <Empty>
+          {filters ? "No matching enquiries." : "No enquiries yet."}
+        </Empty>
+      )}
       {data.data.map((item) => (
         <article key={item._id} className="panel wrap-anywhere">
           <div className="row justify-between">

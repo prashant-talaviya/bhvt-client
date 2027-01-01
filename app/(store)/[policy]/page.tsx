@@ -1,4 +1,3 @@
-
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -22,7 +21,8 @@ const policies: Record<string, Policy> = {
     sections: [
       {
         heading: "1. Information We Collect",
-        content: "We may collect personal and non-personal information when you use our website and services, including:",
+        content:
+          "We may collect personal and non-personal information when you use our website and services, including:",
         points: [
           "Full name and email address.",
           "Mobile number and shipping or billing address.",
@@ -199,8 +199,7 @@ const policies: Record<string, Policy> = {
       },
       {
         heading: "8. Contact Support",
-        content:
-          "Email: contact@bhavyta.com | WhatsApp: +91 72020 10199.",
+        content: "Email: contact@bhavyta.com | WhatsApp: +91 72020 10199.",
       },
     ],
   },
@@ -242,8 +241,7 @@ const policies: Record<string, Policy> = {
       },
       {
         heading: "4. Refund Policy",
-        content:
-          "Refunds are available under the following conditions:",
+        content: "Refunds are available under the following conditions:",
         points: [
           "For eligible returns, refunds will be processed after the returned product is received and inspected.",
           "Refunds will generally be issued to the original payment method.",
@@ -253,7 +251,8 @@ const policies: Record<string, Policy> = {
       },
       {
         heading: "5. Non-Returnable and Non-Refundable Items",
-        content: "The following items may not be eligible for return or refund, subject to applicable consumer laws:",
+        content:
+          "The following items may not be eligible for return or refund, subject to applicable consumer laws:",
         points: [
           "Clearance and final sale products.",
           "Perishable goods, including food items.",
@@ -431,7 +430,7 @@ export default async function Page({
   const page = policies[policy];
 
   return (
-    <article className="wrap max-w-3xl section space-y-8">
+    <article className="policyPage wrap max-w-3xl section space-y-8">
       <div className="space-y-3">
         <p className="eyebrow">Bhavyta Enterprises</p>
         <h1>{page.title}</h1>
@@ -439,8 +438,18 @@ export default async function Page({
       </div>
 
       <div className="space-y-8">
-        {page.sections.map((section) => (
-          <section key={section.heading} className="space-y-3">
+        <details className="policyIndex">
+          <summary>On this page</summary>
+          <ol>
+            {page.sections.map((s, i) => (
+              <li key={s.heading}>
+                <a href={"#part-" + i}>{s.heading}</a>
+              </li>
+            ))}
+          </ol>
+        </details>
+        {page.sections.map((section, i) => (
+          <section id={"part-" + i} key={section.heading} className="space-y-3">
             <h2>{section.heading}</h2>
 
             {section.content && <p>{section.content}</p>}

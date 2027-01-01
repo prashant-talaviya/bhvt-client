@@ -73,7 +73,12 @@ export async function write<T = unknown>(
     await api.request<Result<T>>({
       url,
       method,
-      timeout: data instanceof FormData ? 90000 : 13000,
+      timeout:
+        data instanceof FormData
+          ? 90000
+          : url === "admin/ekart/send"
+            ? 40000
+            : 13000,
       data,
       headers: { "X-Bhavyta": "1", ...(key ? { "Idempotency-Key": key } : {}) },
     })

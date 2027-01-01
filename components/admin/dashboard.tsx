@@ -1,4 +1,15 @@
 "use client";
+import {
+  IndianRupee,
+  TrendingUp,
+  Undo2,
+  CalendarDays,
+  Package,
+  Users,
+  AlertTriangle,
+  ShoppingBag,
+} from "lucide-react";
+import { periods, orderStates } from "./navigation";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -40,8 +51,9 @@ export function Dashboard() {
       "admin/dashboard?period=" + period,
     );
   const d = data?.data;
+  const total = d?.statuses.reduce((sum, s) => sum + s.count, 0) || 0;
   return (
-    <div className="space-y-6">
+    <div className="dashboard space-y-6">
       <div className="row">
         <select
           className="max-w-48"
@@ -49,15 +61,7 @@ export function Dashboard() {
           aria-label="Reporting period"
           onChange={(e) => set(e.target.value)}
         >
-          {Object.entries({
-            all: "All time",
-            today: "Today",
-            yesterday: "Yesterday",
-            "7d": "Last 7 days",
-            "30d": "Last 30 days",
-            month: "This month",
-            previous: "Previous month",
-          }).map(([k, v]) => (
+          {Object.entries(periods).map(([k, v]) => (
             <option key={k} value={k}>
               {v}
             </option>
@@ -76,57 +80,126 @@ export function Dashboard() {
         <Loading />
       ) : (
         <>
-          <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-            {Object.entries({
-              "Net revenue": money(d.totals.net),
-              Gross: money(d.totals.gross),
-              Refunds: money(d.totals.refunds),
-              "Today’s revenue": money(d.todayRevenue.net),
-              Customers: d.customers,
-              Products: d.products,
-              Categories: d.categories,
-              Orders: d.orders,
-              "Today’s orders": d.todayOrders,
-              "Low stock": d.lowStock,
-              "Out of stock": d.outOfStock,
-              ...Object.fromEntries(
-                [
-                  "PENDING",
-                  "CONFIRMED",
-                  "PROCESSING",
-                  "DELIVERED",
-                  "CANCELLED",
-                ].map((s) => [
-                  s,
-                  d.statuses.find((x) => x._id === s)?.count || 0,
-                ]),
-              ),
-            }).map(([k, v]) => (
-              <div className="panel !space-y-2 !p-4" key={k}>
-                <p className="muted capitalize">{k.toLowerCase()}</p>
-                <strong className="text-xl">{v}</strong>
+          <div className="metrics">
+            {(
+              [
+                ["Net revenue", d.totals.net, IndianRupee],
+                ["Gross sales", d.totals.gross, TrendingUp],
+                ["Refunds", d.totals.refunds, Undo2],
+                ["Today's revenue", d.todayRevenue.net, CalendarDays],
+              ] as const
+            ).map(([label, value, Icon]) => (
+              <div className="metric" key={label}>
+                <div>
+                  <Icon size={18} />
+                  {label}
+                </div>
+                <strong>{money(value)}</strong>
               </div>
             ))}
           </div>
-          <div className="panel">
-            <h3>Gross sales · ₹</h3>
-            {d.totals.sales.length ? (
-              <ResponsiveContainer width="100%" height={260}>
-                <BarChart
-                  data={d.totals.sales.map((x) => ({
-                    day: x._id,
-                    sales: x.total / 100,
-                  }))}
-                >
-                  <XAxis dataKey="day" />
-                  <YAxis />
-                  <Tooltip />
-                  <Bar dataKey="sales" fill="#e6212e" radius={5} />
-                </BarChart>
-              </ResponsiveContainer>
-            ) : (
-              <Empty>No paid orders in this period.</Empty>
-            )}
+          <div className="dashboardOverview">
+            <div className="panel min-w-0">
+              <h3>Gross sales · ₹</h3>
+              {d.totals.sales.length ? (
+                <ResponsiveContainer width="100%" height={260}>
+                  <BarChart
+                    data={d.totals.sales.map((x) => ({
+                      day: x._id,
+                      sales: x.total / 100,
+                    }))}
+                  >
+                    <XAxis dataKey="day" />
+                    <YAxis />
+                    <Tooltip />
+                    <Bar
+                      dataKey="sales"
+                      fill="#116e66"
+                      radius={[5, 5, 0, 0]}
+                      maxBarSize={46}
+                      isAnimationActive={false}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <Empty>No paid orders in this period.</Empty>
+              )}
+            </div>
+            <section className="panel">
+              <h3>Order status</h3>
+              <div className="row justify-between">
+                <b>
+                  {d.orders} {d.orders === 1 ? "order" : "orders"}
+                </b>
+                <span className="muted">{d.todayOrders} today</span>
+              </div>
+              {orderStates
+                .filter(
+                  (key) =>
+                    [
+                      "PENDING",
+                      "CONFIRMED",
+                      "PROCESSING",
+                      "DELIVERED",
+                      "CANCELLED",
+                    ].includes(key) || d.statuses.some((s) => s._id === key),
+                )
+                .map((key) => {
+                  const count =
+                    d.statuses.find((s) => s._id === key)?.count || 0;
+                  return (
+                    <Link
+                      className="statusMeter"
+                      key={key}
+                      href={
+                        "/admin/orders?status=" +
+                        key +
+                        (period === "all" ? "" : "&period=" + period)
+                      }
+                      title="View orders with this status for the selected period"
+                    >
+                      <div>
+                        {key.replaceAll("_", " ").toLowerCase()}
+                        <b>{count}</b>
+                      </div>
+                      <div>
+                        <i
+                          data-state={key}
+                          style={{
+                            width: (total ? (count / total) * 100 : 0) + "%",
+                          }}
+                        />
+                      </div>
+                    </Link>
+                  );
+                })}
+            </section>
+          </div>
+          <div className="storeCounts">
+            {(
+              [
+                ["Customers", d.customers, Users, "customers"],
+                ["Products", d.products, Package, "products"],
+                ["Categories", d.categories, ShoppingBag, "categories"],
+                ["Low stock", d.lowStock, AlertTriangle, "inventory?stock=low"],
+                [
+                  "Out of stock",
+                  d.outOfStock,
+                  AlertTriangle,
+                  "inventory?stock=out",
+                ],
+              ] as const
+            ).map(([label, count, Icon, url]) => (
+              <Link
+                key={label}
+                href={"/admin/" + url}
+                data-warning={url.startsWith("inventory") && count > 0}
+              >
+                <Icon size={17} />
+                <span>{label}</span>
+                <b>{count}</b>
+              </Link>
+            ))}
           </div>
           <div className="grid lg:grid-cols-3 gap-4">
             {Object.entries({
@@ -136,16 +209,37 @@ export function Dashboard() {
                   className="space-y-2 border-t border-stone-100 pt-3"
                 >
                   <div className="flex flex-wrap justify-between">
-                    <b>#{o.number}</b>
+                    <Link
+                      className="action"
+                      href={
+                        "/admin/orders?number=" + encodeURIComponent(o.number)
+                      }
+                    >
+                      #{o.number}
+                    </Link>
                     {money(o.total)}
                   </div>
                   <OrderItems compact items={o.items} />
                 </div>
               )),
-              "Recent customers": d.recentCustomers.map((u) => u.fullName),
-              "Best sellers": d.bestSellers.map(
-                (b) => b.name + " × " + b.units,
-              ),
+              "Recent customers": d.recentCustomers.map((u) => (
+                <Link
+                  className="action"
+                  href={"/admin/customers?q=" + encodeURIComponent(u.fullName)}
+                  key={u._id}
+                >
+                  {u.fullName}
+                </Link>
+              )),
+              "Best sellers": d.bestSellers.map((b) => (
+                <Link
+                  key={b.name}
+                  className="action"
+                  href={"/admin/products?q=" + encodeURIComponent(b.name)}
+                >
+                  {b.name} &times; {b.units}
+                </Link>
+              )),
             }).map(([title, rows]) => (
               <div className="panel break-words" key={title}>
                 <h3>{title}</h3>

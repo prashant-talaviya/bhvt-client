@@ -3,14 +3,15 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { ShoppingBag, Trash2, X } from "lucide-react";
 import { money } from "@/lib/utils";
-import { changeCart, useCartDrawer, useShop } from "@/store/shop";
+import { useCartDrawer, useShop } from "@/store/shop";
 import { Action, Empty, Loading, Problem } from "./common";
 import { Picture } from "./products";
+import { CartProgress } from "./cart-progress";
 
 export function CartDrawer() {
   const open = useCartDrawer((s) => s.open),
     setOpen = useCartDrawer((s) => s.setOpen),
-    { basket, cart, user } = useShop(),
+    { basket, cart, changeCart } = useShop(),
     closeButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -61,18 +62,8 @@ export function CartDrawer() {
           </button>
         </div>
         <div className="cart-drawer-content">
-          {!user ? (
-            <div className="cart-sign-in">
-              <p>Sign in to view your cart and check out.</p>
-              <Link
-                className="btn"
-                href="/login?next=%2Fcart"
-                onClick={() => setOpen(false)}
-              >
-                Sign in
-              </Link>
-            </div>
-          ) : basket.error ? (
+          {!basket.error && hasItems && cart && <CartProgress cart={cart} />}
+          {basket.error ? (
             <Problem error={basket.error} retry={basket.mutate} />
           ) : !cart ? (
             <Loading />
@@ -153,15 +144,15 @@ export function CartDrawer() {
             </Empty>
           )}
         </div>
-        {user && hasItems && cart && (
+        {hasItems && cart && (
           <div className="cart-drawer-footer">
             <div className="cart-drawer-subtotal">
               <span>Subtotal</span>
               <b>{money(cart.subtotal)}</b>
             </div>
-            {(cart.offers > 0 || cart.saving > 0) && (
+            {cart.discount > 0 && (
               <div className="cart-drawer-savings">
-                You save {money(cart.offers + cart.saving)}
+                You save {money(cart.discount)}
               </div>
             )}
             <div className="cart-drawer-total">

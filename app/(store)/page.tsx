@@ -11,7 +11,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="wrap pt-8">
+    <section className="shelf wrap pt-8">
       <div className="row mb-6 justify-between">
         <h2>
           {title.split(" ").slice(0, -1).join(" ")}{" "}

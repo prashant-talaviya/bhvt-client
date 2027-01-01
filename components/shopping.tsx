@@ -10,15 +10,22 @@ import {
   Plus,
   MapPin,
   CreditCard,
+  ChevronDown,
   ShoppingBag,
   X,
   Tag,
 } from "lucide-react";
 import { Notifications, notificationTarget } from "./notifications";
 import { toast } from "sonner";
-import { useShop, changeCart } from "@/store/shop";
+import { useShop } from "@/store/shop";
 import { write } from "@/services/api";
+import {
+  CheckoutOffers,
+  PaymentOptions,
+  useCheckoutPricing,
+} from "./checkout-offers";
 import { pay } from "@/services/payment";
+import { CartProgress } from "./cart-progress";
 import { money } from "@/lib/utils";
 import { Form, addressFields } from "./forms";
 import { Button } from "./ui/button";
@@ -98,7 +105,7 @@ export function Addresses({
             Delivery address
           </h2>
         ) : (
-          <h2>Delivery addresses</h2>
+          <h1 className="text-2xl sm:text-3xl">Delivery addresses</h1>
         )}
         {!!data.data.length && edit === undefined && (
           <button className="action" onClick={() => editAddress(null)}>
@@ -109,13 +116,21 @@ export function Addresses({
       {(edit !== undefined || !data.data.length) && (
         <div className="panel">
           {edit !== undefined && (
-            <button className="action" onClick={() => editAddress(undefined)}>
-              Close
-            </button>
+            <div className="row justify-between">
+              <h3>{edit ? "Edit address" : "New address"}</h3>
+              <button className="action" onClick={() => editAddress(undefined)}>
+                {choose ? "Close" : "Cancel"}
+              </button>
+            </div>
           )}
           <Form
+            compact={!!choose}
             key={edit?._id || "new"}
-            names={addressFields}
+            names={
+              choose
+                ? ["house", "pincode", "address", "city", "state", "landmark"]
+                : addressFields
+            }
             initial={edit || {}}
             label="Save address"
             submit={async (d) => {
@@ -132,7 +147,7 @@ export function Addresses({
           />
         </div>
       )}
-      {(!choose || edit === undefined) &&
+      {edit === undefined &&
         data.data.map((a) => (
           <div
             key={a._id}
@@ -142,7 +157,10 @@ export function Addresses({
                   (selected === a._id
                     ? "border-slate-700 bg-blush"
                     : "border-stone-200")
-                : "panel"
+                : "panel wrap-anywhere " +
+                  (user?.defaultAddress === a._id
+                    ? "border-emerald-800/30 bg-blush/40"
+                    : "")
             }
           >
             <label className="flex items-start gap-3 has-[input]:cursor-pointer">
@@ -164,6 +182,7 @@ export function Addresses({
                 !choose && (
                   <Action
                     variant="outline"
+                    success="Default address updated"
                     run={async () => {
                       await write("customers/addresses/" + a._id, {}, "PATCH");
                       await refresh();
@@ -184,6 +203,7 @@ export function Addresses({
                   confirmLabel="Delete address"
                   run={async () => {
                     await write("customers/addresses/" + a._id, {}, "DELETE");
+                    if (page > 1 && data.data.length === 1) setPage(page - 1);
                     await refresh();
                   }}
                 >
@@ -247,6 +267,7 @@ export function OrderItems({
   );
 }
 function CartItems({ cart }: { cart: Cart }) {
+  const { changeCart } = useShop();
   return (
     <ul className="divide-y divide-stone-200">
       {cart.items.map((item) => {
@@ -349,6 +370,8 @@ export function Totals({ cart }: { cart: Cart }) {
         Subtotal: cart.subtotal,
         "Offer savings": -cart.offers,
         "Coupon savings": -cart.saving,
+        "Spend goal savings": -(cart.rewardSaving ?? 0),
+        "Online payment savings": -(cart.onlineSaving ?? 0),
         Delivery: cart.delivery,
         Tax: cart.tax,
         Total: cart.total,
@@ -398,7 +421,7 @@ function Coupon() {
   );
 }
 export function Basket({ checkout = false }: { checkout?: boolean }) {
-  const { cart, basket } = useShop();
+  const { cart, basket, guest } = useShop();
   if (basket.error)
     return (
       <>
@@ -407,7 +430,8 @@ export function Basket({ checkout = false }: { checkout?: boolean }) {
           confirm="Remove all items from your unavailable cart?"
           confirmLabel="Clear cart"
           run={async () => {
-            await write("cart", {}, "DELETE");
+            if (guest) sessionStorage.removeItem("guest-items");
+            else await write("cart", {}, "DELETE");
             await basket.mutate();
           }}
         >
@@ -459,7 +483,8 @@ export function Basket({ checkout = false }: { checkout?: boolean }) {
                 confirm="Remove all items from your cart?"
                 confirmLabel="Clear cart"
                 run={async () => {
-                  await write("cart", {}, "DELETE");
+                  if (guest) sessionStorage.removeItem("guest-items");
+                  else await write("cart", {}, "DELETE");
                   await basket.mutate();
                 }}
               >
@@ -472,6 +497,7 @@ export function Basket({ checkout = false }: { checkout?: boolean }) {
             className="min-w-0 rounded-2xl bg-slate-50 border border-slate-200 p-5 sm:p-6 space-y-5 text-sm lg:sticky lg:top-32"
           >
             <h2 className="text-xl font-bold">Order summary</h2>
+            <CartProgress cart={cart} />
             <Totals cart={cart} />
             {cart.discount > 0 && (
               <p className="flex gap-2 items-center bg-emerald-50 text-emerald-800 font-semibold px-3 py-2 rounded-lg">
@@ -480,7 +506,7 @@ export function Basket({ checkout = false }: { checkout?: boolean }) {
               </p>
             )}
             <div className="border-t border-slate-200 pt-5 [&_form]:flex [&_form]:items-end [&_form]:gap-2 [&_form>div]:mb-0 [&_form>div]:min-w-0 [&_form>div]:flex-1 [&_button]:px-3 [&_button]:max-w-full [&_button]:wrap-anywhere">
-              <Coupon />
+              {!guest && <Coupon />}
             </div>
             <Link className="btn w-full min-h-13 text-base" href="/checkout">
               Checkout <ArrowRight size={18} />
@@ -492,15 +518,42 @@ export function Basket({ checkout = false }: { checkout?: boolean }) {
         </div>
       </div>
     );
-  return <CheckoutDialog cart={cart} />;
+  return guest ? <GuestCheckout cart={cart} /> : <CheckoutDialog cart={cart} />;
 }
-function CheckoutDialog({ cart }: { cart: Cart }) {
+function CheckoutItems({ cart }: { cart: Cart }) {
+  return (
+    <details className="group text-sm">
+      <summary className="flex items-center justify-between py-2 font-medium text-wine">
+        View items ({cart.items.reduce((sum, i) => sum + i.quantity, 0)}){" "}
+        <span className="group-open:rotate-180">
+          <ChevronDown size={18} />
+        </span>
+      </summary>
+      <div className="max-h-52 overflow-y-auto space-y-3 py-2">
+        {cart.items.map((i) => (
+          <div key={i.product + i.variant} className="flex gap-3 items-center">
+            <div className="w-14 shrink-0">
+              <Picture id={i.image} alt={i.name} />
+            </div>
+            <div className="flex-1 min-w-0 wrap-anywhere">
+              <b>{i.name}</b> {i.variant}
+              <div className="muted">
+                {money(i.price)} × {i.quantity}
+              </div>
+            </div>
+            <b>{money(i.total)}</b>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+function CheckoutDialog({ cart: base }: { cart: Cart }) {
   const { user, basket } = useShop(),
     router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [address, pick] = useState<string>(),
     [editing, setEditing] = useState(false),
-    [choice, select] = useState(""),
     [busy, setBusy] = useState(false);
   const options = useData<{ online: boolean; cod: boolean; testMode: boolean }>(
     "checkout/options",
@@ -509,16 +562,17 @@ function CheckoutDialog({ cart }: { cart: Cart }) {
   const saved = addresses.data?.data;
   const selected = address ?? user?.defaultAddress ?? saved?.[0]?._id;
   const available = options.data?.data;
-  const method =
-    choice || (available?.cod ? "COD" : available?.online ? "ONLINE" : "");
+  const pricing = useCheckoutPricing(base, available);
+  const { cart, method, adding } = pricing;
   const ready =
     selected &&
     saved?.length &&
     !editing &&
     !addresses.error &&
     !options.error &&
-    (method === "COD" ? available?.cod : available?.online);
-  const count = cart.items.reduce((n, i) => n + i.quantity, 0);
+    !!method &&
+    !adding;
+
   useEffect(() => {
     const el = dialog.current!;
     const previous = document.body.style.overflow;
@@ -559,7 +613,7 @@ function CheckoutDialog({ cart }: { cart: Cart }) {
         </header>
         <div inert={busy} className="overflow-y-auto overscroll-contain">
           <div className="grid md:grid-cols-[1.2fr_1fr] text-sm">
-            <section className="min-w-0 p-5 sm:p-7 space-y-5">
+            <section className="min-w-0 p-4 sm:p-6 space-y-4">
               <div>
                 <b>{user?.fullName}</b>
                 <span className="block muted">{user?.mobile}</span>
@@ -578,71 +632,20 @@ function CheckoutDialog({ cart }: { cart: Cart }) {
               ) : !available ? (
                 <Loading />
               ) : (
-                <div className="space-y-2">
-                  {[
-                    ["COD", "Cash on delivery", "Pay when your order arrives"],
-                    [
-                      "ONLINE",
-                      "Pay online",
-                      available.testMode
-                        ? "Razorpay test mode. No real charges."
-                        : "Complete payment with Razorpay",
-                    ],
-                  ].map(
-                    ([id, title, hint]) =>
-                      (id === "COD" ? available.cod : available.online) && (
-                        <label
-                          key={id}
-                          className="flex items-center gap-3 rounded-xl border border-stone-200 p-3 cursor-pointer has-checked:border-slate-700 has-checked:bg-blush"
-                        >
-                          <input
-                            type="radio"
-                            name="payment"
-                            checked={method === id}
-                            onChange={() => select(id)}
-                          />
-                          <span>
-                            <b>{title}</b>
-                            <span className="block text-xs text-slate-600 mt-1">
-                              {hint}
-                            </span>
-                          </span>
-                        </label>
-                      ),
-                  )}
-                  {!available.cod && !available.online && (
-                    <Empty>No payment method available.</Empty>
-                  )}
-                </div>
+                <PaymentOptions pricing={pricing} available={available} />
               )}
             </section>
-            <aside className="min-w-0 bg-stone-50 p-5 sm:p-7 space-y-5">
+            <aside className="min-w-0 bg-stone-50 p-4 sm:p-6 space-y-3">
               <div className="row justify-between">
                 <h2 className="flex items-center gap-2 text-lg font-bold">
                   <ShoppingBag size={18} />
-                  Order summary ({count})
+                  Order summary
                 </h2>
                 <button className="action" onClick={close}>
                   Edit cart
                 </button>
               </div>
-              {cart.items.map((i) => (
-                <div
-                  key={i.product + i.variant}
-                  className="flex gap-3 items-center"
-                >
-                  <div className="w-14 shrink-0">
-                    <Picture id={i.image} alt={i.name} />
-                  </div>
-                  <div className="flex-1 min-w-0 wrap-anywhere">
-                    <b>{i.name}</b> {i.variant}
-                    <div className="muted">
-                      {money(i.price)} × {i.quantity}
-                    </div>
-                  </div>
-                  <b>{money(i.total)}</b>
-                </div>
-              ))}
+              <CheckoutItems cart={cart} />
               {cart.coupon ? (
                 <Coupon />
               ) : (
@@ -654,7 +657,9 @@ function CheckoutDialog({ cart }: { cart: Cart }) {
                   <Coupon />
                 </details>
               )}
+              <CartProgress cart={cart} />
               <Totals cart={cart} />
+              <CheckoutOffers pricing={pricing} cod={!!available?.cod} />
             </aside>
           </div>
         </div>
@@ -689,7 +694,7 @@ function CheckoutDialog({ cart }: { cart: Cart }) {
                 sessionStorage.setItem(key, uuid);
                 const order = await write<Order>(
                   "orders",
-                  { address: selected, method },
+                  { address: selected, method, total: cart.total },
                   "POST",
                   uuid,
                 );
@@ -714,4 +719,316 @@ function CheckoutDialog({ cart }: { cart: Cart }) {
 }
 export function Checkout() {
   return <Basket checkout />;
+}
+
+function GuestCheckout({ cart: base }: { cart: Cart }) {
+  const options = useData<{ cod: boolean; online: boolean; testMode: boolean }>(
+    "checkout/options",
+  );
+  const available = options.data?.data;
+
+  const pricing = useCheckoutPricing(base, available);
+  const { cart, method, adding } = pricing;
+  const [details, setDetails] = useState<Record<string, string>>({});
+  const [step, setStep] = useState<
+    "details" | "payment" | "email" | "otp" | "verified"
+  >("details");
+  const [email, setEmail] = useState("");
+  const [seconds, count] = useState(0);
+  const [token, setToken] = useState("");
+  const [placing, setPlacing] = useState(false);
+  const key = useRef("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const el = dialog.current!;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    el.showModal();
+    return () => {
+      el.close();
+      document.body.style.overflow = previous;
+    };
+  }, []);
+  useEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = 0;
+    heading.current?.focus({ preventScroll: true });
+  }, [step]);
+  useEffect(() => {
+    if (!seconds) return;
+    const timer = setTimeout(() => count(seconds - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [seconds]);
+  async function send(value: string) {
+    await write("auth/send-otp", { email: value });
+    setEmail(value);
+    count(60);
+    setToken("");
+    setStep("otp");
+  }
+  const placeLabel =
+    (method === "ONLINE" ? "Place order & pay" : "Place order") +
+    " · " +
+    money(cart.total);
+  async function place() {
+    key.current ||= crypto.randomUUID();
+    const lines = cart.items.map(({ product, quantity, variant }) => ({
+      product,
+      quantity,
+      variant,
+    }));
+    const order = await write<Order>(
+      "orders",
+      { delivery: details, method, lines, total: cart.total },
+      "POST",
+      key.current,
+    );
+    sessionStorage.removeItem("guest-items");
+    dialog.current?.close();
+    if (order.method === "ONLINE")
+      await attempt(() => pay(order._id), "Payment verified");
+    location.replace("/account/orders/" + order._id + "?placed=1");
+  }
+  async function verify(otp: string) {
+    let registrationToken = token;
+    if (!registrationToken) {
+      const result = await write<{ registrationToken?: string }>(
+        "auth/verify-otp",
+        { email, otp },
+      );
+      registrationToken = result.registrationToken || "";
+      setToken(registrationToken);
+    }
+    if (registrationToken)
+      await write("auth/register", { ...details, registrationToken });
+    setStep("verified");
+    setPlacing(true);
+    try {
+      await place();
+    } catch (error) {
+      setPlacing(false);
+      throw error;
+    }
+  }
+  const stage = step === "details" ? 0 : step === "payment" ? 1 : 2;
+  const back = () => {
+    if (step === "details") router.replace("/cart");
+    else if (step === "payment") setStep("details");
+    else if (step === "email" || step === "otp") setStep("payment");
+  };
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby="checkout-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        if (step !== "verified") back();
+      }}
+      className="m-auto w-full max-w-4xl max-h-dvh overflow-hidden text-ink sm:w-[94vw] sm:rounded-3xl backdrop:bg-slate-950/50 backdrop:backdrop-blur-sm"
+    >
+      <Notifications checkout />
+      <div className="flex flex-col max-h-dvh sm:max-h-[92dvh]">
+        <header className="shrink-0 border-b border-stone-200 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3">
+            {step !== "verified" && (
+              <button
+                aria-label={stage ? "Previous step" : "Return to cart"}
+                onClick={back}
+                className="rounded-full bg-blush p-2"
+              >
+                <ArrowLeft size={18} />
+              </button>
+            )}
+            <h1 id="checkout-title" className="text-xl">
+              Checkout
+            </h1>
+            <b className="ml-auto text-lg tabular-nums">{money(cart.total)}</b>
+            {step !== "verified" && (
+              <button
+                aria-label="Close checkout"
+                onClick={() => router.replace("/cart")}
+                className="p-1"
+              >
+                <X size={20} />
+              </button>
+            )}
+          </div>
+          <ol className="grid grid-cols-3 gap-2 mt-3">
+            {["Delivery", "Payment", "Verify"].map((title, i) => (
+              <li
+                key={title}
+                aria-current={stage === i ? "step" : undefined}
+                className={
+                  "pt-1.5 border-t-[3px] rounded-sm text-xs font-semibold " +
+                  (i <= stage
+                    ? "border-wine text-wine"
+                    : "border-stone-200 text-stone-500")
+                }
+              >
+                {i + 1}. {title}
+              </li>
+            ))}
+          </ol>
+        </header>
+        <div ref={scroller} className="overflow-y-auto overscroll-contain">
+          <div className="grid md:grid-cols-[1.25fr_1fr]">
+            <section className="min-w-0 p-4 sm:p-6 space-y-4 text-sm [&_form>.btn]:w-full">
+              <h2
+                ref={heading}
+                tabIndex={-1}
+                className="text-lg font-bold outline-none"
+              >
+                {
+                  [
+                    "Delivery details",
+                    "Payment method",
+                    step === "verified"
+                      ? "Email verified"
+                      : "Verify your email",
+                  ][stage]
+                }
+              </h2>
+              {step === "details" ? (
+                <Form
+                  key="details"
+                  compact
+                  initial={details}
+                  names={[
+                    "fullName",
+                    "mobile",
+                    "house",
+                    "pincode",
+                    "address",
+                    "city",
+                    "state",
+                    "landmark",
+                  ]}
+                  label="Continue to payment"
+                  submit={async (d) => {
+                    setDetails(d);
+                    setStep("payment");
+                  }}
+                />
+              ) : step === "payment" ? (
+                <>
+                  {options.error ? (
+                    <Problem error={options.error} retry={options.mutate} />
+                  ) : !available ? (
+                    <Loading />
+                  ) : (
+                    <PaymentOptions pricing={pricing} available={available} />
+                  )}
+                  <div className="rounded-xl bg-blush p-3 wrap-anywhere">
+                    <div className="row justify-between">
+                      <b>{details.fullName}</b>
+                      <button
+                        className="action"
+                        onClick={() => setStep("details")}
+                      >
+                        Edit details
+                      </button>
+                    </div>
+                    <p>{details.mobile}</p>
+                    <p>
+                      {[
+                        details.house,
+                        details.address,
+                        details.landmark,
+                        details.city,
+                        details.state,
+                        details.pincode,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </p>
+                  </div>
+                </>
+              ) : step === "email" ? (
+                <>
+                  <p>
+                    We'll send a six-digit code to confirm your email before
+                    placing your order.
+                  </p>
+                  <Form
+                    key="email"
+                    names={["email"]}
+                    initial={{ email }}
+                    label="Send verification code"
+                    submit={(d) => send(d.email)}
+                  />
+                </>
+              ) : step === "otp" ? (
+                <>
+                  <p>
+                    Enter the six-digit code sent to <b>{email}</b> to sign in
+                    or create your account and place this order.
+                  </p>
+                  <Form
+                    key="otp"
+                    names={["otp"]}
+                    label={"Verify & " + placeLabel}
+                    submit={(d) => verify(d.otp)}
+                  />
+                  <div className="flex flex-wrap gap-4 items-center">
+                    <Action disabled={seconds > 0} run={() => send(email)}>
+                      {seconds ? "Resend in " + seconds + "s" : "Resend code"}
+                    </Action>
+                    <button
+                      className="underline"
+                      onClick={() => setStep("email")}
+                    >
+                      Change email
+                    </button>
+                  </div>
+                </>
+              ) : placing ? (
+                <p role="status">Placing your order…</p>
+              ) : (
+                <div className="row">
+                  <Action run={place}>{placeLabel}</Action>
+                  <Link className="action" href="/cart">Review cart</Link>
+                </div>
+              )}
+            </section>
+            <aside className="min-w-0 bg-stone-50 px-4 py-3 sm:p-6 space-y-3 text-sm">
+              <div className="flex justify-between items-center">
+                <h3 className="text-base">Order summary</h3>
+                {step !== "verified" && (
+                  <Link href="/cart" className="action">
+                    Edit cart
+                  </Link>
+                )}
+              </div>
+              <CheckoutItems cart={cart} />
+              <Totals cart={cart} />
+              {stage === 2 && (
+                <p className="font-semibold">
+                  {method === "COD" ? "Cash on delivery" : "Pay online"}
+                </p>
+              )}
+              {step === "payment" && (
+                <>
+                  <CartProgress cart={cart} />
+                  <CheckoutOffers pricing={pricing} cod={!!available?.cod} />
+                </>
+              )}
+            </aside>
+          </div>
+        </div>
+        {step === "payment" && (
+          <footer className="shrink-0 border-t border-stone-200 bg-white px-4 py-3">
+            <Button
+              className="w-full min-h-12"
+              disabled={!method || adding}
+              onClick={() => setStep("email")}
+            >
+              Continue to email verification <ArrowRight size={18} />
+            </Button>
+          </footer>
+        )}
+      </div>
+    </dialog>
+  );
 }

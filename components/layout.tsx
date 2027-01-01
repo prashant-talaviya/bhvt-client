@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCartDrawer, useMenu, useShop } from "@/store/shop";
 import { CartDrawer } from "@/components/cart-drawer";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 const links = [
   ["Home", "/"],
   ["Shop", "/shop"],
@@ -21,9 +21,37 @@ export function Header() {
     path = usePathname(),
     router = useRouter();
   const [search, set] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const profile = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (search) input.current?.focus();
+    function dismiss(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        set(false);
+        toggle(false);
+        if (profile.current) profile.current.open = false;
+      }
+    }
+    function outside(e: PointerEvent) {
+      if (profile.current && !profile.current.contains(e.target as Node))
+        profile.current.open = false;
+    }
+    document.addEventListener("keydown", dismiss);
+    document.addEventListener("pointerdown", outside);
+    return () => {
+      document.removeEventListener("keydown", dismiss);
+      document.removeEventListener("pointerdown", outside);
+    };
+  }, [search, toggle]);
+  useEffect(() => {
+    if (profile.current) profile.current.open = false;
+    set(false);
+    toggle(false);
+  }, [path, toggle]);
   const nav = links.map(([label, url]) => (
     <Link
       key={url}
+      aria-current={path === url ? "page" : undefined}
       href={url}
       onClick={() => toggle(false)}
       className={
@@ -37,17 +65,21 @@ export function Header() {
   ));
   return (
     <>
-      <div className="bg-[#eff4f7] text-center text-[12px] py-2.5">
+      <div className="announcement text-center text-[12px] py-2.5">
         Discover our <b>everyday essentials</b>{" "}
         <Link className="underline ml-2 font-semibold" href="/shop">
           Shop Now
         </Link>
       </div>
-      <header className="sticky top-0 z-40 bg-white shadow-[0_1px_0_#4111220c]">
+      <header className="storeHeader sticky top-0 z-40 bg-white shadow-[0_1px_0_#4111220c]">
         <div className="wrap relative h-[74px] md:h-[82px] flex items-center justify-between gap-3">
           <button
             className="lg:hidden"
-            onClick={() => toggle(!open)}
+            aria-expanded={open}
+            onClick={() => {
+              toggle(!open);
+              set(false);
+            }}
             aria-label="Menu"
           >
             {open ? <X /> : <Menu />}
@@ -77,6 +109,7 @@ export function Header() {
                   className="absolute top-3 left-4 text-stone-500"
                 />
                 <input
+                  ref={input}
                   name="q"
                   aria-label="Search products"
                   placeholder="Search products..."
@@ -85,14 +118,15 @@ export function Header() {
               </label>
             </form>
             <button
-              aria-label="Search"
+              aria-label={search ? "Close search" : "Search"}
+              aria-expanded={search}
               className="max-lg:absolute max-lg:left-10 xl:hidden"
               onClick={() => {
                 set(!search);
                 toggle(false);
               }}
             >
-              <Search size={21} />
+              {search ? <X size={21} /> : <Search size={21} />}
             </button>
             {[["Wishlist", "/wishlist", Heart, wishlist.length]].map(
               (entry) => {
@@ -134,12 +168,17 @@ export function Header() {
               </span>
             </button>
             {user ? (
-              <details className="relative">
+              <details ref={profile} className="relative">
                 <summary className="list-none" aria-label="Profile">
                   <UserRound />
                 </summary>
                 <div className="absolute right-0 top-10 panel w-48 grid">
-                  <Link href="/account">{user.fullName}</Link>
+                  <Link href="/account" className="break-words">
+                    <b className="block truncate">{user.fullName}</b>
+                    <span className="text-sm text-wine underline">
+                      Manage profile
+                    </span>
+                  </Link>
                   <Link href="/account/orders">My orders</Link>
                   <Link href="/account/addresses">Addresses</Link>
                 </div>
@@ -154,7 +193,11 @@ export function Header() {
             )}
           </div>
         </div>
-        {open && <nav className="wrap grid gap-5 pb-6 lg:hidden">{nav}</nav>}
+        {open && (
+          <nav className="mobileLinks wrap grid gap-5 pb-6 lg:hidden">
+            {nav}
+          </nav>
+        )}
       </header>
       <CartDrawer />
     </>
@@ -162,7 +205,7 @@ export function Header() {
 }
 export function Footer() {
   return (
-    <footer className="mt-14 bg-[#eff4f7] pt-14">
+    <footer className="storeFooter mt-14 pt-14">
       <div className="wrap grid grid-cols-2 lg:grid-cols-4 gap-8 pb-12">
         <div className="col-span-2 lg:col-span-1">
           <Brand />

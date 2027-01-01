@@ -1,4 +1,5 @@
 "use client";
+import { ProductDescription } from "./product-description";
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
@@ -6,7 +7,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { toast } from "sonner";
 import { Heart, ImageIcon, Star, ShoppingBag } from "lucide-react";
 import { money, photo } from "@/lib/utils";
-import { save, useShop, changeCart, openCartDrawer } from "@/store/shop";
+import { save, useShop, openCartDrawer } from "@/store/shop";
 import { Action, Loading, Empty, Problem, useData, attempt } from "./common";
 import type { Product, Review } from "@/types";
 export function Picture({ id, alt }: { id?: string; alt: string }) {
@@ -39,24 +40,39 @@ export function Rating({ p }: { p: Product }) {
     </span>
   );
 }
-export function Price({
-  p,
-  extra = 0,
-}: {
-  p: Pick<Product, "price" | "regularPrice">;
-  extra?: number;
-}) {
+type Pricing = Pick<Product, "price" | "regularPrice"> &
+  Partial<Pick<Product, "variants" | "defaultVariant">>;
+type Variant = Product["variants"][number];
+export function optionPrice(p: Pricing, v?: Variant) {
+  const extra = v?.price ? 0 : (v?.extra ?? 0);
+  const price = v?.price ?? p.price + extra;
+  return {
+    price,
+    regularPrice: v?.regularPrice ?? Math.max(price, p.regularPrice + extra),
+  };
+}
+export function defaultOption(p: Pricing) {
+  return (
+    p.variants?.find((v) => v.name === p.defaultVariant) ?? p.variants?.[0]
+  );
+}
+export function coverImage(p: Product) {
+  return (
+    defaultOption(p)?.images?.[0] ??
+    p.images[0] ??
+    p.variants.find((v) => v.images?.length)?.images?.[0]
+  );
+}
+export function Price({ p, selected }: { p: Pricing; selected?: Variant }) {
+  const { price, regularPrice } = optionPrice(p, selected ?? defaultOption(p));
   return (
     <div className="row !gap-2">
-      <b>{money(p.price + extra)}</b>
-      {p.regularPrice > p.price && (
+      <b>{money(price)}</b>
+      {regularPrice > price && (
         <>
-          <del className="muted">{money(p.regularPrice + extra)}</del>
+          <del className="muted">{money(regularPrice)}</del>
           <span className="text-xs font-bold text-[#087a58]">
-            {Math.floor(
-              ((p.regularPrice - p.price) * 100) / (p.regularPrice + extra),
-            )}
-            % off
+            {Math.floor(((regularPrice - price) * 100) / regularPrice)}% off
           </span>
         </>
       )}
@@ -99,13 +115,14 @@ export function Add({
   buy?: boolean;
   move?: boolean;
 }) {
-  const { user } = useShop(),
+  const { user, changeCart } = useShop(),
     router = useRouter();
-  const choose = p.variants.length > 0 && !selected;
+  const choice =
+    p.variants.find((v) => v.name === selected) ?? defaultOption(p);
+  const action = buy ? "Buy now" : move ? "Move to cart" : "Add to cart";
   return (
     <Action
       disabled={
-        (choose && selected !== undefined) ||
         quantity > 99 ||
         !p.available ||
         quantity > p.available ||
@@ -116,15 +133,27 @@ export function Add({
         "!px-3 w-full " +
         (buy ? "!bg-[#fcc50b] !text-black !border-transparent" : "")
       }
+      confirm={
+        choice
+          ? p.name +
+            " - " +
+            choice.name +
+            " (" +
+            quantity +
+            " x " +
+            money(optionPrice(p, choice).price) +
+            "). Continue with this variant?"
+          : undefined
+      }
+      confirmLabel={action}
       variant={buy ? "outline" : "default"}
       run={async () => {
         const page = "/product/" + p.slug + (move ? "?move=1" : "");
-        if (!user)
+        if (move && !user)
           return router.push("/login?next=" + encodeURIComponent(page));
-        if (choose) return router.push(page);
         await changeCart({
           product: p._id,
-          ...(selected ? { variant: selected } : {}),
+          ...(choice ? { variant: choice.name } : {}),
           quantity,
         });
         if (move) await save(p._id, true);
@@ -139,15 +168,7 @@ export function Add({
       }}
     >
       <ShoppingBag size={16} />
-      {!p.available
-        ? "Sold out"
-        : choose
-          ? "Select options"
-          : buy
-            ? "Buy now"
-            : move
-              ? "Move to cart"
-              : "Add to cart"}
+      {!p.available ? "Sold out" : action}
     </Action>
   );
 }
@@ -181,18 +202,26 @@ export function ProductCaption({
     | "rating"
     | "featured"
     | "topTag"
+    | "bottomTag"
     | "bestSeller"
   >;
 }) {
+  const words = p.name.trim().split(/\s+/);
+  const title = words.length > 10 ? words.slice(0, 10).join(" ") + "…" : p.name;
   return (
     <>
-      <div className="featureStrip">
+      <div
+        className={
+          p.bottomTag?.trim() ? "featureStrip yellowCaption" : "featureStrip"
+        }
+      >
         <span>
-          {p.specifications[0]
-            ? p.specifications[0].value
-            : p.shortDescription ||
-              p.brand ||
-              (p.available ? "In stock" : "Sold out")}
+          {p.bottomTag?.trim() ||
+            (p.specifications[0]
+              ? p.specifications[0].value
+              : p.shortDescription ||
+                p.brand ||
+                (p.available ? "In stock" : "Sold out"))}
         </span>
         {p.reviewCount > 0 && (
           <small>
@@ -202,7 +231,9 @@ export function ProductCaption({
         )}
       </div>
       <ProductBadge p={p} />
-      <h3>{p.name}</h3>
+      <h3 title={p.name} aria-label={p.name}>
+        {title}
+      </h3>
     </>
   );
 }
@@ -218,7 +249,7 @@ export function Cards({
       {items.map((p) => (
         <article key={p._id} className="productCard relative flex flex-col">
           <Link href={"/product/" + p.slug}>
-            <Picture id={p.images[0]} alt={p.name} />
+            <Picture id={coverImage(p)} alt={p.name} />
             <ProductCaption p={p} />
           </Link>
           <div className="absolute right-2 top-2">
@@ -302,57 +333,84 @@ export function Details({ slug, move }: { slug: string; move: boolean }) {
   if (error) return <Problem error={error} retry={mutate} />;
   if (!data) return <Loading />;
   const p = data.data;
+  const selected =
+    p.variants.find((v) => v.name === variant) ?? defaultOption(p);
+  const gallery = selected?.images?.length
+    ? selected.images
+    : p.images.length
+      ? p.images
+      : (p.variants.find((v) => v.images?.length)?.images ?? []);
   return (
-    <div className="wrap section space-y-10">
+    <div className="productDetails wrap section space-y-10">
+      <nav aria-label="Breadcrumb" className="crumbs">
+        <Link href="/">Home</Link>
+        <span>/</span>
+        <Link href="/shop">Shop</Link>
+        <span>/</span>
+        <span aria-current="page">{p.name}</span>
+      </nav>
       <div className="grid2 md:!gap-14 items-start">
         <div>
           <div className="relative">
-            <Picture id={p.images[i]} alt={p.name} />
+            <Picture
+              key={gallery[i]}
+              id={gallery[i] ?? gallery[0]}
+              alt={[p.name, selected?.name].filter(Boolean).join(" ")}
+            />
             <ProductBadge p={p} />
+            {p.bottomTag?.trim() && (
+              <div className="yellowCaption">{p.bottomTag.trim()}</div>
+            )}
           </div>
-          <div className="row mt-3">
-            {p.images.map((img, n) => (
-              <button
-                className={
-                  "w-16 rounded-xl " +
-                  (i === n ? "ring-2 ring-black ring-offset-2" : "")
-                }
-                key={img}
-                onClick={() => set(n)}
-              >
-                <Picture id={img} alt={"View " + (n + 1)} />
-              </button>
-            ))}
-          </div>
+          {gallery.length > 1 && (
+            <div className="row mt-3">
+              {gallery.map((img, n) => (
+                <button
+                  className={
+                    "w-16 rounded-xl " +
+                    (i === n ? "ring-2 ring-black ring-offset-2" : "")
+                  }
+                  key={img}
+                  aria-pressed={i === n}
+                  onClick={() => set(n)}
+                >
+                  <Picture id={img} alt={"View " + (n + 1)} />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <div className="space-y-5">
           <div className="row justify-between">
             <span className="eyebrow">
-              {p.brand} · SKU {p.sku}
+              {p.brand && p.brand + " / "}SKU {p.sku}
             </span>
             <Wish p={p} />
           </div>
           <h1>{p.name}</h1>
           <Rating p={p} />
-          <div className="text-3xl rounded-lg p-4 bg-[#f4f7f9]">
-            <Price
-              p={p}
-              extra={p.variants.find((v) => v.name === variant)?.extra}
-            />
+          <div
+            aria-live="polite"
+            className="text-3xl rounded-lg p-4 bg-[#f4f7f9]"
+          >
+            <Price p={p} selected={selected} />
           </div>
           <p>{p.shortDescription}</p>
           {p.variants.length > 0 && (
             <div>
-              <h3 className="!text-base mb-3">Choose a variant</h3>
+              <h3 className="!text-base mb-3">Available options</h3>
               <div className="row">
                 {p.variants.map((v) => (
                   <button
                     key={v.name}
-                    aria-pressed={variant === v.name}
-                    onClick={() => pick(v.name)}
+                    aria-pressed={selected?.name === v.name}
+                    onClick={() => {
+                      pick(v.name);
+                      set(0);
+                    }}
                     className="px-4 py-2 text-sm border rounded-lg border-stone-300 aria-pressed:bg-ink aria-pressed:text-white"
                   >
-                    {v.name} {v.extra > 0 && " + " + money(v.extra)}
+                    {v.name} <b>{money(optionPrice(p, v).price)}</b>
                   </button>
                 ))}
               </div>
@@ -387,12 +445,20 @@ export function Details({ slug, move }: { slug: string; move: boolean }) {
             <Add p={p} selected={variant} quantity={qty} buy />
           </div>
           <p className="muted">Delivery charges are calculated at checkout.</p>
-          <p>{p.description}</p>
-          {p.specifications.map((s) => (
-            <p key={s.key}>
-              {s.key} · {s.value}
-            </p>
-          ))}
+          <ProductDescription text={p.description} html={p.descriptionHtml} />
+          {!!p.specifications.length && (
+            <section className="specifications">
+              <h3>Specifications</h3>
+              <dl>
+                {p.specifications.map((s) => (
+                  <div key={s.key}>
+                    <dt>{s.key}</dt>
+                    <dd>{s.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
         </div>
       </div>
       <h2>Customer reviews</h2>
