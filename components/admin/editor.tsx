@@ -1,5 +1,6 @@
 "use client";
 import { DescriptionEditor } from "./description-editor";
+import { PreviewLink } from "./preview-link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { write, message } from "@/services/api";
@@ -844,6 +845,16 @@ export function Editor({
       </fieldset>
       <div className="sticky bottom-0 z-10 rounded-xl p-4 mt-4 border border-slate-200 shadow-sm bg-white">
         <div className="row justify-end">
+          {product && (
+            <PreviewLink
+              assets={assets}
+              variants={variants}
+              preferred={preferred?.name}
+              available={Number(row.available || 0)}
+              rating={Number(row.rating || 0)}
+              reviewCount={Number(row.reviewCount || 0)}
+            />
+          )}
           {error && (
             <p role="alert" className="mr-auto text-red-700 text-sm">
               {error}

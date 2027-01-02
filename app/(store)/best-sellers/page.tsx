@@ -1,11 +1,11 @@
-import { Suspense } from "react";
-import { Shop } from "@/components/shop";
-import { Loading } from "@/components/common";
-export const metadata = { title: "Best Sellers" };
-export default function Page() {
-  return (
-    <Suspense fallback={<Loading />}>
-      <Shop />
-    </Suspense>
-  );
+import {
+  CatalogPage,
+  catalogMetadata,
+  type CatalogProps,
+} from "@/components/catalog-page";
+export function generateMetadata(props: CatalogProps) {
+  return catalogMetadata(props, true);
+}
+export default function Page(props: CatalogProps) {
+  return <CatalogPage props={props} best={true} />;
 }

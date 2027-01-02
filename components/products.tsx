@@ -1,4 +1,13 @@
 "use client";
+import {
+  defaultOption,
+  optionPrice,
+  coverImage,
+  type Pricing,
+  type Variant,
+} from "@/lib/product-pricing";
+export { defaultOption, optionPrice, coverImage } from "@/lib/product-pricing";
+
 import { ProductDescription } from "./product-description";
 import Link from "next/link";
 import Image from "next/image";
@@ -10,14 +19,25 @@ import { money, photo } from "@/lib/utils";
 import { save, useShop, openCartDrawer } from "@/store/shop";
 import { Action, Loading, Empty, Problem, useData, attempt } from "./common";
 import type { Product, Review } from "@/types";
-export function Picture({ id, alt }: { id?: string; alt: string }) {
-  const src = photo(id);
+export function Picture({
+  id,
+  alt,
+  eager,
+  preview,
+}: {
+  id?: string;
+  alt: string;
+  eager?: boolean;
+  preview?: boolean;
+}) {
+  const src = preview ? id : photo(id);
   const [failed, setFailed] = useState<string>();
   return (
     <div className="relative grid place-items-center bg-stone-100 rounded-xl overflow-hidden aspect-square">
       {src && failed !== src ? (
         <Image
           onError={() => setFailed(src)}
+          loading={eager ? "eager" : "lazy"}
           fill
           sizes="(max-width:700px) 50vw, 30vw"
           className="object-cover"
@@ -38,29 +58,6 @@ export function Rating({ p }: { p: Product }) {
         ? p.rating.toFixed(1) + " (" + p.reviewCount + ")"
         : "No reviews"}
     </span>
-  );
-}
-type Pricing = Pick<Product, "price" | "regularPrice"> &
-  Partial<Pick<Product, "variants" | "defaultVariant">>;
-type Variant = Product["variants"][number];
-export function optionPrice(p: Pricing, v?: Variant) {
-  const extra = v?.price ? 0 : (v?.extra ?? 0);
-  const price = v?.price ?? p.price + extra;
-  return {
-    price,
-    regularPrice: v?.regularPrice ?? Math.max(price, p.regularPrice + extra),
-  };
-}
-export function defaultOption(p: Pricing) {
-  return (
-    p.variants?.find((v) => v.name === p.defaultVariant) ?? p.variants?.[0]
-  );
-}
-export function coverImage(p: Product) {
-  return (
-    defaultOption(p)?.images?.[0] ??
-    p.images[0] ??
-    p.variants.find((v) => v.images?.length)?.images?.[0]
   );
 }
 export function Price({ p, selected }: { p: Pricing; selected?: Variant }) {
@@ -325,14 +322,24 @@ export function Reviews({ product }: { product?: string }) {
 }
 export function Details({ slug, move }: { slug: string; move: boolean }) {
   const { data, error, mutate } = useData<Product>(
-      "products/slug?slug=" + encodeURIComponent(slug),
-    ),
-    [i, set] = useState(0),
-    [variant, pick] = useState(""),
-    [qty, count] = useState(1);
+    "products/slug?slug=" + encodeURIComponent(slug),
+  );
   if (error) return <Problem error={error} retry={mutate} />;
   if (!data) return <Loading />;
-  const p = data.data;
+  return <ProductView p={data.data} move={move} />;
+}
+export function ProductView({
+  p,
+  move = false,
+  preview = false,
+}: {
+  p: Product;
+  move?: boolean;
+  preview?: boolean;
+}) {
+  const [i, set] = useState(0),
+    [variant, pick] = useState(""),
+    [qty, count] = useState(1);
   const selected =
     p.variants.find((v) => v.name === variant) ?? defaultOption(p);
   const gallery = selected?.images?.length
@@ -343,9 +350,9 @@ export function Details({ slug, move }: { slug: string; move: boolean }) {
   return (
     <div className="productDetails wrap section space-y-10">
       <nav aria-label="Breadcrumb" className="crumbs">
-        <Link href="/">Home</Link>
+        {preview ? <span>Home</span> : <Link href="/">Home</Link>}
         <span>/</span>
-        <Link href="/shop">Shop</Link>
+        {preview ? <span>Shop</span> : <Link href="/shop">Shop</Link>}
         <span>/</span>
         <span aria-current="page">{p.name}</span>
       </nav>
@@ -353,6 +360,8 @@ export function Details({ slug, move }: { slug: string; move: boolean }) {
         <div>
           <div className="relative">
             <Picture
+              eager
+              preview={preview}
               key={gallery[i]}
               id={gallery[i] ?? gallery[0]}
               alt={[p.name, selected?.name].filter(Boolean).join(" ")}
@@ -374,7 +383,7 @@ export function Details({ slug, move }: { slug: string; move: boolean }) {
                   aria-pressed={i === n}
                   onClick={() => set(n)}
                 >
-                  <Picture id={img} alt={"View " + (n + 1)} />
+                  <Picture preview={preview} id={img} alt={"View " + (n + 1)} />
                 </button>
               ))}
             </div>
@@ -385,7 +394,7 @@ export function Details({ slug, move }: { slug: string; move: boolean }) {
             <span className="eyebrow">
               {p.brand && p.brand + " / "}SKU {p.sku}
             </span>
-            <Wish p={p} />
+            {preview ? <Heart aria-hidden size={20} /> : <Wish p={p} />}
           </div>
           <h1>{p.name}</h1>
           <Rating p={p} />
@@ -440,10 +449,21 @@ export function Details({ slug, move }: { slug: string; move: boolean }) {
               {p.available} in stock
             </span>
           </div>
-          <div className="grid2">
-            <Add p={p} selected={variant} quantity={qty} move={move} />
-            <Add p={p} selected={variant} quantity={qty} buy />
-          </div>
+          {preview ? (
+            <div className="grid2">
+              <button className="btn" disabled>
+                Add to cart
+              </button>
+              <button className="btn !bg-[#fcc50b] !text-black" disabled>
+                Buy now
+              </button>
+            </div>
+          ) : (
+            <div className="grid2">
+              <Add p={p} selected={variant} quantity={qty} move={move} />
+              <Add p={p} selected={variant} quantity={qty} buy />
+            </div>
+          )}
           <p className="muted">Delivery charges are calculated at checkout.</p>
           <ProductDescription text={p.description} html={p.descriptionHtml} />
           {!!p.specifications.length && (
@@ -461,10 +481,14 @@ export function Details({ slug, move }: { slug: string; move: boolean }) {
           )}
         </div>
       </div>
-      <h2>Customer reviews</h2>
-      <Reviews product={p._id} />
-      <h2>You may also like</h2>
-      <Collection path={"products/related/" + p._id + "?limit=4"} />
+      {!preview && (
+        <>
+          <h2>Customer reviews</h2>
+          <Reviews product={p._id} />
+          <h2>You may also like</h2>
+          <Collection path={"products/related/" + p._id + "?limit=4"} />
+        </>
+      )}
     </div>
   );
 }

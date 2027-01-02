@@ -55,6 +55,41 @@ test("guest verifies email only after delivery and payment", async ({
     stock: 3,
   });
   await page.route("https://api.postalpincode.in/**", (r) => r.abort());
+  const homeHtml = await (await request.get("/")).text();
+  expect(homeHtml).toContain(
+    "<title>Kitchen Tools &amp; Home Essentials | Bhavyta Enterprises</title>",
+  );
+  expect(homeHtml).toContain('"@type":"OnlineStore"');
+  const productHtml = await (
+    await request.get("/product/guest-towel?move=1")
+  ).text();
+  expect(productHtml).toContain("<h1>Guest towel</h1>");
+  expect(productHtml).toContain(
+    'rel="canonical" href="http://localhost:3311/product/guest-towel"',
+  );
+  const schema = productHtml.match(
+    /<script type="application\/ld\+json">(.*?)<\/script>/,
+  );
+  expect(JSON.parse(schema![1])["@graph"][0]).toMatchObject({
+    "@type": "Product",
+    sku: "GST001",
+    offers: {
+      price: "120.00",
+      priceCurrency: "INR",
+      availability: "https://schema.org/InStock",
+    },
+  });
+  const shopHtml = await (
+    await request.get("/shop?category=" + category._id)
+  ).text();
+  expect(shopHtml).toContain('href="/product/guest-towel"');
+  expect(shopHtml).toContain("Guest category");
+  expect(await (await request.get("/shop?q=towel")).text()).toContain(
+    "noindex",
+  );
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  expect(sitemap).toContain("/product/guest-towel</loc>");
+  expect(sitemap).toContain("/shop?category=" + category._id + "</loc>");
   let sent = 0;
   page.on("request", (r) => {
     if (r.url().endsWith("auth/send-otp")) sent++;
@@ -83,7 +118,10 @@ test("guest verifies email only after delivery and payment", async ({
   await page.setViewportSize({ width: 360, height: 740 });
   await expect(page.getByLabel("Full name", { exact: true })).toBeInViewport();
   await expect(page.getByText("Continue to payment")).toBeInViewport();
-  await page.screenshot({ path: "test-results/delivery-mobile.jpg", animations:"disabled" });
+  await page.screenshot({
+    path: "test-results/delivery-mobile.jpg",
+    animations: "disabled",
+  });
   for (const [field, value] of Object.entries({
     fullName: "Guest Buyer",
     mobile: "9876543211",

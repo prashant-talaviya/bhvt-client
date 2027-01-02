@@ -1,20 +1,11 @@
+import { site } from "@/lib/seo";
 export default function robots() {
   return {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: [
-        "/admin",
-        "/account",
-        "/checkout",
-        "/cart",
-        "/wishlist",
-        "/login",
-        "/track-order",
-      ],
+      disallow: ["/admin"],
     },
-    sitemap:
-      (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3001") +
-      "/sitemap.xml",
+    sitemap: site + "/sitemap.xml",
   };
 }

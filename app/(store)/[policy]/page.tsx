@@ -1,3 +1,4 @@
+import { pageMeta } from "@/lib/seo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -414,6 +415,15 @@ const policies: Record<string, Policy> = {
   },
 };
 
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ policy: string }>;
+}) {
+  const { policy } = await params;
+  if (!Object.hasOwn(policies, policy)) notFound();
+  return pageMeta("/" + policy, policies[policy].title, policies[policy].intro);
+}
 export function generateStaticParams() {
   return Object.keys(policies).map((policy) => ({ policy }));
 }

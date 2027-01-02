@@ -1,8 +1,10 @@
 "use client";
+import { catalog } from "@/lib/catalog";
+import Link from "next/link";
 import { SlidersHorizontal, X } from "lucide-react";
 import { useState } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
-import { useData, Empty, Loading, Problem, Pager } from "./common";
+import { useData, Empty, Loading, Problem } from "./common";
 import { Cards } from "./products";
 import { Button } from "./ui/button";
 import type { Product, Category } from "@/types";
@@ -13,30 +15,8 @@ export function Shop() {
     router = useRouter(),
     best = path === "/best-sellers";
   const { data: categories } = useData<Category[]>("categories?limit=100");
-  const query = new URLSearchParams(params);
-  const mode = query.get("mode");
-  query.delete("mode");
-  const offerTitle =
-    !best && mode === "deals-of-the-day"
-      ? "Deals of the Day"
-      : !best && mode === "exclusive-offers"
-        ? "Exclusive Offers"
-        : "";
-  for (const key of ["min", "max"])
-    if (query.has(key))
-      query.set(key, String(Math.round(Number(query.get(key)) * 100)));
-  const endpoint = best
-    ? mode === "popular"
-      ? "products"
-      : mode === "featured"
-        ? "products/featured"
-        : "products/best-sellers"
-    : offerTitle
-      ? "products/" + mode
-      : "products";
-  if (mode === "popular" && !query.has("sort")) query.set("sort", "popular");
-  query.set("limit", "12");
-  const { data, error, mutate } = useData<Product[]>(endpoint + "?" + query);
+  const { offerTitle, mode, query, key } = catalog(best, params);
+  const { data, error, mutate } = useData<Product[]>(key);
   function update(values: Record<string, string>) {
     const q = new URLSearchParams({
       ...Object.fromEntries(params),
@@ -47,10 +27,21 @@ export function Shop() {
     router.push(path + "?" + q);
   }
   const val = (name: string) => params.get(name) || "";
+  const current = data?.meta?.page || 1,
+    pages = data?.meta?.totalPages || 1;
+  const href = (n: number) => {
+    const q = new URLSearchParams(params);
+    if (n === 1) q.delete("page");
+    else q.set("page", String(n));
+    return path + (q.size ? "?" + q : "");
+  };
+  const category = categories?.data.find(
+    (c) => c._id === (val("subcategory") || val("category")),
+  );
   return (
     <div className="catalog wrap section space-y-8">
       <h1>
-        {best ? "Best Sellers" : offerTitle || "Shop"}{" "}
+        {best ? "Best Sellers" : offerTitle || category?.name || "Shop"}{" "}
         {val("q") && "· " + val("q")}
       </h1>
       {best && (
@@ -267,11 +258,21 @@ export function Shop() {
           ) : (
             <Empty>No products found. Try another filter.</Empty>
           )}
-          <Pager
-            page={data?.meta?.page || 1}
-            pages={data?.meta?.totalPages || 1}
-            set={(n) => update({ page: String(n) })}
-          />
+          {pages > 1 && (
+            <nav aria-label="Catalog pages" className="row justify-center py-6">
+              {current > 1 && (
+                <Button asChild>
+                  <Link href={href(current - 1)}>Previous</Link>
+                </Button>
+              )}
+              {current} / {pages}
+              {current < pages && (
+                <Button asChild>
+                  <Link href={href(current + 1)}>Next</Link>
+                </Button>
+              )}
+            </nav>
+          )}
         </div>
       </div>
     </div>

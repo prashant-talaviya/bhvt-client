@@ -1,11 +1,11 @@
+import { site } from "@/lib/seo";
 import "@fontsource-variable/dm-sans";
 import "./globals.css";
 import { Notifications } from "@/components/notifications";
 export const metadata = {
   icons: { icon: "/bhavyta-logo.png", apple: "/bhavyta-logo.png" },
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3001",
-  ),
+  metadataBase: new URL(site),
+  verification: { google: process.env.GOOGLE_SITE_VERIFICATION },
   title: {
     default: "Bhavyta Enterprises | Everyday essentials",
     template: "%s | Bhavyta Enterprises",

@@ -25,7 +25,7 @@ export function Hero() {
       </div>
     );
   const slides = data.data.filter((x) => photo(x.image));
-  if (!slides.length) return null;
+  if (!slides.length) return <h1 className="wrap pt-6">Kitchen tools and everyday essentials for Indian homes</h1>;
   const n = index % slides.length,
     b = slides[n],
     src = photo(b.image)!,

@@ -270,7 +270,7 @@ function CartItems({ cart }: { cart: Cart }) {
   const { changeCart } = useShop();
   return (
     <ul className="divide-y divide-stone-200">
-      {cart.items.map((item) => {
+      {cart.items.map((item, index) => {
         const key = { product: item.product, variant: item.variant };
         const label = [item.name, item.variant].filter(Boolean).join(" ");
         return (
@@ -279,7 +279,7 @@ function CartItems({ cart }: { cart: Cart }) {
             className="grid grid-cols-[76px_minmax(0,1fr)] sm:grid-cols-[116px_minmax(0,1fr)] gap-x-4 gap-y-3 py-6 sm:gap-x-6"
           >
             <div className="sm:row-span-2">
-              <Picture id={item.image} alt={item.name} />
+              <Picture id={item.image} alt={item.name} eager={index === 0} />
             </div>
             <div className="grid sm:grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
               <div className="space-y-1 wrap-anywhere">

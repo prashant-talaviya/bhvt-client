@@ -153,7 +153,22 @@ test("admin creates a product, buyer signs up and places a COD order", async ({
   );
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: "test-results/editor.jpg", fullPage: true });
+  const opened = page.waitForEvent("popup");
+  await button("Live preview").click();
+  const preview = await opened;
+  await expect(preview.locator("h1")).toHaveText("Test kettle");
+  await expect(preview.locator("code")).toHaveText("http://localhost:3311/product/test-kettle");
+  await expect(preview.getByRole("button", { name: "Add to cart" })).toBeDisabled();
+  await expect(preview.locator(".productDetails img").first()).toHaveAttribute("src", /^blob:/);
+  await expect(preview.getByText("Stainless steel")).toBeVisible();
+  await fill("name *", "Test kettle updated");
+  await expect(preview.locator("h1")).toHaveText("Test kettle updated");
+  await expect(preview.locator("code")).toContainText("/product/test-kettle-updated");
+  await fill("name *", "Test kettle");
+  expect((await request.get("http://localhost:3310/api/v1/products/slug?slug=test-kettle")).status()).toBe(404);
   await button("Save changes").click();
+  await expect(preview.getByText(/This preview has ended/)).toBeVisible();
+  await preview.close();
   await expect(page.getByRole("cell", { name: "Test kettle" })).toBeVisible();
   await expect(
     page.getByLabel("Deals of the Day for Test kettle"),

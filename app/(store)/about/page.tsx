@@ -1,4 +1,5 @@
-﻿import Link from "next/link";
+import { pageMeta } from "@/lib/seo";
+import Link from "next/link";
 import {
   ArrowUpRight,
   CookingPot,
@@ -7,11 +8,11 @@ import {
   HeartHandshake,
 } from "lucide-react";
 
-export const metadata = {
-  title: "About Us | Bhavyta Enterprises",
-  description:
-    "Meet Bhavyta Enterprises, a Surat business offering affordable kitchen tools, home essentials and everyday accessories since 2021.",
-};
+export const metadata = pageMeta(
+  "/about",
+  "About Us",
+  "Meet Bhavyta Enterprises, a Surat business offering kitchen tools, home essentials and everyday accessories since 2021.",
+);
 
 export default function About() {
   return (
