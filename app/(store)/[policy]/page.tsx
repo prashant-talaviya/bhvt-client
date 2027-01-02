@@ -1,4 +1,5 @@
 import { pageMeta } from "@/lib/seo";
+import { AnalyticsPreference } from "@/components/traffic-tracker";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -445,6 +446,27 @@ export default async function Page({
         <p className="eyebrow">Bhavyta Enterprises</p>
         <h1>{page.title}</h1>
         <p>{page.intro}</p>
+        {policy === "privacy" && (
+          <section className="space-y-2">
+            <h2>Website analytics</h2>
+            <p>
+              We use random browser and session identifiers in local storage to
+              count visitors. We record storefront pages, times, referring
+              domains, device types and browser families. While a page is
+              visible it sends an activity update every 30 seconds. These
+              records exclude names, contact details, search terms and full
+              referring URLs.
+            </p>
+            <p>
+              We retain page activity for one year and keep the random visitor
+              identifier and first visit date for lifetime counts. Turning
+              analytics off clears the identifiers on this browser and stops
+              future tracking here. We also respect Do Not Track and Global
+              Privacy Control.
+            </p>
+            <AnalyticsPreference />
+          </section>
+        )}
       </div>
 
       <div className="space-y-8">

@@ -34,6 +34,7 @@ import {
   RefreshCw,
   Inbox,
   LayoutDashboard,
+  ChartNoAxesCombined,
   Package,
   Shapes,
   TicketPercent,
@@ -49,6 +50,10 @@ import { money, date, photo } from "@/lib/utils";
 import { Button } from "../ui/button";
 import { OrderView } from "../orders";
 import { AddressText, OrderItems } from "../shopping";
+const Analytics = dynamic(
+  () => import("./analytics").then((m) => m.Analytics),
+  { loading: Loading },
+);
 const Dashboard = dynamic(
   () => import("./dashboard").then((m) => m.Dashboard),
   { loading: Loading },
@@ -81,6 +86,7 @@ const columns: Record<string, string[]> = {
   ],
 };
 const icons: Record<string, typeof Package> = {
+  analytics: ChartNoAxesCombined,
   enquiries: Inbox,
   dashboard: LayoutDashboard,
   products: Package,
@@ -301,6 +307,8 @@ export function Admin({ section }: { section: string }) {
         <Finder superAdmin={superAdmin} />
         {section === "dashboard" ? (
           <Dashboard />
+        ) : section === "analytics" ? (
+          <Analytics />
         ) : section === "settings" ? (
           superAdmin ? (
             <Settings />

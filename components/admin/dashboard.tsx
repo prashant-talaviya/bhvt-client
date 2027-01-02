@@ -10,6 +10,7 @@ import {
   ShoppingBag,
 } from "lucide-react";
 import { periods, orderStates } from "./navigation";
+import { LiveTraffic } from "./analytics";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -54,6 +55,7 @@ export function Dashboard() {
   const total = d?.statuses.reduce((sum, s) => sum + s.count, 0) || 0;
   return (
     <div className="dashboard space-y-6">
+      <LiveTraffic compact />
       <div className="row">
         <select
           className="max-w-48"

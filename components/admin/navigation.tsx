@@ -6,7 +6,7 @@ import { ArrowUpRight, Search, X, Plus, ListFilter } from "lucide-react";
 import { Button } from "../ui/button";
 
 export const groups = [
-  ["Overview", "dashboard"],
+  ["Overview", "dashboard", "analytics"],
   ["Sales", "orders", "customers", "enquiries"],
   ["Catalogue", "products", "inventory", "categories", "reviews"],
   ["Promotions", "deals", "coupons", "banners"],
@@ -25,6 +25,7 @@ export const singular = (section: string) =>
   section === "categories" ? "category" : section.slice(0, -1);
 const titles: Record<string, string> = {
   dashboard: "Sales reports and store activity",
+  analytics: "Live traffic, visitors, pages and referral sources",
   orders: "Payments, delivery, returns and refunds",
   customers: "Profiles and addresses",
   enquiries: "Customer messages",
